@@ -154,7 +154,8 @@ export function renderSummary(report, data, choiceLookup, labels = {}) {
         <h3>Motivations and Notes</h3>
         ${renderNotes([
           ["Changes to previous program", data.changes],
-          ["Core course explanation", data.core_deselected],
+          ...(choiceLookup.getQuestion("core_deselected")
+            ? [["Core course explanation", data.core_deselected]] : []),
           ["Self-chosen homologation motivation", data.unassigned_motivation],
           ["Seminar mismatch explanation", data.mismatch],
           ["Additional notes for the examination committee", data.committee_notes],

@@ -21,7 +21,14 @@
               "name": "name",
               "title": "Name",
               "isRequired": true,
-              "placeholder": "Surname, Given name(s)"
+              "placeholder": "Surname, Given name(s)",
+              "validators": [
+                {
+                  "type": "regex",
+                  "text": "Names must not contain numbers.",
+                  "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
+                }
+              ]
             },
             {
               "name": "id",
@@ -93,10 +100,6 @@
                   "text": "Formal Systems Analysis (FSA)"
                 },
                 {
-                  "value": "security",
-                  "text": "Security (SEC)"
-                },
-                {
                   "value": "software_engineering_technology",
                   "text": "Software Engineering and Technology (SET)"
                 },
@@ -140,18 +143,30 @@
               "name": "mentor_name",
               "visibleIf": "{matched_to_graduation_cluster} = false",
               "title": "Who is your mentor?",
-              "description": "The name of the person who advised you in the composition of your study program.",
               "requiredIf": "{matched_to_graduation_cluster} = false",
-              "clearIfInvisible": "onHidden"
+              "clearIfInvisible": "onHidden",
+              "validators": [
+                {
+                  "type": "regex",
+                  "text": "Names must not contain numbers.",
+                  "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
+                }
+              ]
             },
             {
               "type": "text",
               "name": "graduation_cluster_representative_name",
               "visibleIf": "{matched_to_graduation_cluster} = true",
               "title": "Who is the representative of your intended graduation cluster?",
-              "description": "The name of the graduation cluster representative who advised you in the composition of your study program.",
               "requiredIf": "{matched_to_graduation_cluster} = true",
-              "clearIfInvisible": "onHidden"
+              "clearIfInvisible": "onHidden",
+              "validators": [
+                {
+                  "type": "regex",
+                  "text": "Names must not contain numbers.",
+                  "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
+                }
+              ]
             }
           ]
         },
@@ -1043,7 +1058,14 @@
               "title": "Internship supervisor (if known)",
               "isRequired": true,
               "requiredIf": "{internship} = true",
-              "placeholder": "Supervisor name"
+              "placeholder": "Supervisor name",
+              "validators": [
+                {
+                  "type": "regex",
+                  "text": "Names must not contain numbers.",
+                  "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
+                }
+              ]
             }
           ]
         }

@@ -5,7 +5,7 @@ import "survey-core/survey-core.min.css";
 import "survey-js-ui";
 
 import "../styles.scss";
-import { syncCourseCreditDisplays } from "./survey-rules.js";
+import { enableUnicodePropertyPatterns, syncCourseCreditDisplays } from "./survey-rules.js";
 
 const SUMMARY_QUESTION_NAME = "program_summary_html";
 const REPORTING_PAGE_NAME = "reporting";
@@ -35,6 +35,8 @@ export function mountProgramForm(config) {
   const surveyJson = prepareSurveyDefinition(config.surveySource, labels);
   const choiceLookup = config.createChoiceLookup(surveyJson);
   const survey = new Model(surveyJson);
+  enableUnicodePropertyPatterns(survey);
+  config.configureSurvey?.(survey, choiceLookup);
 
   survey.applyTheme(surveyTheme);
   applyPageLabels(labels);
@@ -54,8 +56,9 @@ export function mountProgramForm(config) {
 
     isSyncing = true;
     try {
-      config.beforeCalculate?.(survey);
+      config.beforeCalculate?.(survey, choiceLookup);
       const report = config.calculateReport(survey.data, choiceLookup);
+      config.afterCalculate?.(survey, report);
       if (labels.versionNotice) {
         report.validations.unshift({
           label: "Form version",

@@ -85,6 +85,7 @@ export function createChoiceLookup(surveyJson = surveySource) {
   const lookup = createSharedChoiceLookup(surveyJson);
   const ruleFields = ruleFieldsForSurvey(surveyJson);
   lookup.dsaiConfig = Object.freeze({
+    projectCodes: new Set(lookup.getDefaultCodes(QUESTION_NAMES.projectMetadata).map(normalizeCourseCode)),
     ruleFields,
     rules: Object.freeze(readNumericRulesFromSurvey(surveyJson, ruleFields, "DS&AI form")),
     trajectories: Object.freeze(TRAJECTORY_NAMES.map((name) => Object.freeze({
@@ -101,6 +102,22 @@ export function resolveDsaiRules(data, choiceLookup) {
     choiceLookup?.dsaiConfig?.rules ?? DEFAULT_RULES,
     choiceLookup?.dsaiConfig?.ruleFields ?? FORM_RULE_FIELDS,
   );
+}
+
+// Decorate only the SurveyJS model. Reports use the original catalogue labels.
+export function markProjectCourseChoices(survey, lookup) {
+  const { projectCodes, trajectories } = lookup.dsaiConfig;
+  for (const name of [QUESTION_NAMES.coreElective, ...trajectories.map(t => t.name)]) {
+    for (const choice of survey.getQuestionByName(name).choices) {
+      if (projectCodes.has(normalizeCourseCode(choice.value))) {
+        choice.text = lookup.getLabel(name, choice.value) + " ★ Project course";
+      }
+    }
+  }
+}
+
+export function syncProjectCourseCount(survey, report) {
+  survey.setVariable("counted_project_courses", report.selected.projectCourses.length);
 }
 
 function ruleFieldsForSurvey(surveyJson) {

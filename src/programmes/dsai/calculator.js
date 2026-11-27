@@ -141,10 +141,9 @@ export function calculateEcts(
     { credits: freeSpaceTotal },
     graduation,
   ]);
-  const totalCredits = subtotal(
-    "credits_total",
-    totalFallback,
-  );
+  const totalCredits = choiceLookup.getQuestion(QUESTION_NAMES.core)?.readOnly
+    ? totalFallback
+    : subtotal("credits_total", totalFallback);
   const projectCourses = findProjectCourses(
     core,
     specialization,
@@ -217,12 +216,11 @@ export function calculateEcts(
 }
 
 function buildCore({ data, choiceLookup, readCourse }) {
-  const courses = selectedOrDefaultCodes(
-    data,
-    choiceLookup,
-    QUESTION_NAMES.core,
-    CORE_MANDATORY_CODES,
-  ).map(readCourse(QUESTION_NAMES.core));
+  const fixed = choiceLookup.getQuestion(QUESTION_NAMES.core)?.readOnly;
+  const codes = fixed
+    ? choiceLookup.getDefaultCodes(QUESTION_NAMES.core).map(normalizeCourseCode)
+    : selectedOrDefaultCodes(data, choiceLookup, QUESTION_NAMES.core, CORE_MANDATORY_CODES);
+  const courses = codes.map(readCourse(QUESTION_NAMES.core));
   const electiveCode = normalizeCourseCode(
     data[QUESTION_NAMES.coreElective],
   );
@@ -230,14 +228,8 @@ function buildCore({ data, choiceLookup, readCourse }) {
     ? readCourse(QUESTION_NAMES.coreElective)(electiveCode)
     : null;
 
-  const credits = readNumericValue(
-    data,
-    "credits_core",
-    sumCourses([
-      ...courses,
-      ...(elective ? [elective] : []),
-    ]),
-  );
+  const listedCredits = sumCourses(courses) + (elective?.credits ?? 0);
+  const credits = fixed ? listedCredits : readNumericValue(data, "credits_core", listedCredits);
 
   return {
     courses,
@@ -382,13 +374,7 @@ function buildFreeElectives({ data }) {
 }
 
 function findProjectCourses(core, specialization, choiceLookup) {
-  const projectCodes = new Set(
-    defaultCourseCodes(
-      choiceLookup,
-      QUESTION_NAMES.projectMetadata,
-      [...PROJECT_COURSE_CODES],
-    ).map(normalizeCourseCode),
-  );
+  const projectCodes = choiceLookup.dsaiConfig?.projectCodes ?? PROJECT_COURSE_CODES;
   return [
     ...core.courses,
     ...(core.elective ? [core.elective] : []),

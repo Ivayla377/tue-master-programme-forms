@@ -21,7 +21,14 @@
               "name": "name",
               "title": "Name",
               "isRequired": true,
-              "placeholder": "Surname, Given name(s)"
+              "placeholder": "Surname, Given name(s)",
+              "validators": [
+                {
+                  "type": "regex",
+                  "text": "Names must not contain numbers.",
+                  "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
+                }
+              ]
             },
             {
               "name": "id",
@@ -78,7 +85,14 @@
           "name": "mentor",
           "title": "Mentor",
           "isRequired": true,
-          "placeholder": "Mentor name"
+          "placeholder": "Mentor name",
+          "validators": [
+            {
+              "type": "regex",
+              "text": "Names must not contain numbers.",
+              "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
+            }
+          ]
         },
         {
           "type": "panel",
@@ -505,7 +519,14 @@
               "title": "Internship supervisor (if known)",
               "isRequired": true,
               "requiredIf": "{internship} = true",
-              "placeholder": "Supervisor name"
+              "placeholder": "Supervisor name",
+              "validators": [
+                {
+                  "type": "regex",
+                  "text": "Names must not contain numbers.",
+                  "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
+                }
+              ]
             }
           ]
         }

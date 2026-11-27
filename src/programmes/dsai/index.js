@@ -9,6 +9,8 @@ import {
 import {
   DSAI_SURVEY_SOURCE,
   createChoiceLookup,
+  markProjectCourseChoices,
+  syncProjectCourseCount,
 } from "./form-config.js";
 import {
   renderEctsPanel,
@@ -16,14 +18,20 @@ import {
   renderTrajectoryClassification,
 } from "./summary.js";
 
+const labels = programmeFormLabels(DSAI_SURVEY_SOURCE);
+
 export const dsaiFormConfig = {
   surveySource: DSAI_SURVEY_SOURCE,
   logoUrl,
   logoType: "image/jpeg",
-  labels: programmeFormLabels(DSAI_SURVEY_SOURCE),
+  labels,
   createChoiceLookup,
   calculateReport: calculateEcts,
   beforeCalculate: removeBlockedSpecializationSelections,
+  ...(labels.year === "2026-2027" ? {
+    configureSurvey: markProjectCourseChoices,
+    afterCalculate: syncProjectCourseCount,
+  } : {}),
   htmlQuestionRenderers: {
     trajectory_classification_html: renderTrajectoryClassification,
   },

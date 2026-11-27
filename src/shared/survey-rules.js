@@ -1,6 +1,13 @@
 // Reads numeric programme rules and calculated values from SurveyJS data.
 import { sumCountedRows } from "./course-selection.js";
 
+// SurveyJS creates regex validators without the Unicode flag by default.
+export function enableUnicodePropertyPatterns(survey) {
+  survey.onCreateRegexValidator.add((_, options) => {
+    if (options.pattern.includes("\\p{")) options.flags += "u";
+  });
+}
+
 // Matrix footers otherwise sum raw entries, including excluded duplicates.
 export function syncCourseCreditDisplays(survey, report, choiceLookup) {
   for (const [name, rows] of Object.entries(report.manualCourseTables ?? {})) {
