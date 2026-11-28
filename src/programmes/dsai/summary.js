@@ -6,8 +6,11 @@ import {
   formatMonthYear,
   formatText,
   graduationClusterDetails,
+  renderCreditSubtotalTable,
   renderDetailsTable,
   renderEctsPanel as renderSharedEctsPanel,
+  renderHomologationTable,
+  selfChosenHomologationLabels,
   renderReportTable,
   renderValidationItem,
 } from "../../shared/summary-rendering.js";
@@ -26,8 +29,49 @@ const SUBTOTAL_ROWS = [
   ["total", "Total credits"],
 ];
 
-export function renderEctsPanel(report) {
+const CREDIT_SUBTOTALS = [
+  ["core", "Core courses and core elective"],
+  ["specializationTotal", "Specialization electives", [
+    ["specializationMajor", "Major electives"],
+    ["specializationMinor", "Minor electives"],
+    ["unclassifiedSpecialization", "Electives awaiting classification"],
+  ]],
+  ["freeSpace", "Free-elective space", [
+    ["freeRows", "Free electives"],
+    ["homologation", "Homologation"],
+    ["internship", "Internship"],
+  ]],
+  ["seminar", "Seminar"],
+  ["graduation", "Graduation project"],
+];
+
+function creditSubtotals(report) {
+  const values = report.subtotals;
+  return {
+    ...values,
+    unclassifiedSpecialization:
+      values.specializationTotal - values.specializationMajor - values.specializationMinor,
+  };
+}
+
+export function renderEctsPanel(report, labels = {}) {
+  if (labels.year === "2026-2027") {
+    return renderSharedEctsPanel({
+      ...report,
+      subtotals: creditSubtotals(report),
+      validations: validationsInFormOrder(report.validations),
+    }, CREDIT_SUBTOTALS, { hierarchical: true });
+  }
   return renderSharedEctsPanel(report, SUBTOTAL_ROWS);
+}
+
+function validationsInFormOrder(validations) {
+  const seminar = validations.find(item => item.label === "Seminar");
+  if (!seminar || !validations.some(item => item.label === "Free elective space")) return validations;
+  return validations.flatMap(item => {
+    if (item === seminar) return [];
+    return item.label === "Free elective space" ? [item, seminar] : [item];
+  });
 }
 
 export function renderTrajectoryClassification(report) {
@@ -49,6 +93,10 @@ export function renderTrajectoryClassification(report) {
 }
 
 export function renderSummary(report, data, choiceLookup, labels = {}) {
+  const useFormOrder = labels.year === "2026-2027";
+  const currentHomologation = useFormOrder || Boolean(report.surveyCreditInputs);
+  const homologationLabels = currentHomologation
+    ? selfChosenHomologationLabels(choiceLookup, "unassigned_homologation", "unassigned_motivation") : null;
   const personalInfo = data.personal_info ?? {};
   const hasFreeElectives = report.selected.freeRows.length > 0;
   const homologationRows = report.selected.homologationRows ?? [];
@@ -60,6 +108,21 @@ export function renderSummary(report, data, choiceLookup, labels = {}) {
 
   const summaryTitle = labels.summaryTitle ?? "Form summary";
   const generatedOn = formatCurrentDate();
+  const internship = report.selected.internship;
+  const internshipRows = [
+    { cells: ["Internship", "Included", internship.selected ? "Yes" : "No"] },
+    ...(internship.selected ? [{ cells: ["Internship", "Supervisor", internship.supervisor] }] : []),
+  ];
+  const seminarAndGraduation = `
+    <section class="summary-section">
+      <h3>${useFormOrder ? "Seminar and graduation project" : "Seminar, Free Space, and Graduation"}</h3>
+      ${renderReportTable(["Component", "Selection", "Value / credits"], [
+        ...renderCourseRows("Seminar", report.selected.seminar ? [report.selected.seminar] : []),
+        ...(useFormOrder ? [] : internshipRows),
+        ...renderCourseRows("Graduation project", report.selected.graduationCourses),
+      ])}
+    </section>
+  `;
 
   return `
     <article class="summary-report summary-report--dsai">
@@ -103,39 +166,31 @@ export function renderSummary(report, data, choiceLookup, labels = {}) {
         ])}
       </section>
 
-      <section class="summary-section">
-        <h3>Seminar, Free Space, and Graduation</h3>
-        ${renderReportTable(["Component", "Selection", "Value / credits"], [
-          ...renderCourseRows("Seminar", report.selected.seminar ? [report.selected.seminar] : []),
-          { cells: ["Internship", "Included", report.selected.internship.selected ? "Yes" : "No"] },
-          ...(report.selected.internship.selected
-            ? [
-                { cells: ["Internship", "Supervisor", report.selected.internship.supervisor] },
-              ]
-            : []),
-          ...renderCourseRows("Graduation project", report.selected.graduationCourses),
-        ])}
-      </section>
+      ${useFormOrder ? "" : seminarAndGraduation}
 
       <section class="summary-section">
         <h3>Free Electives and Homologation</h3>
         ${renderDetailsTable([
           ["Homologation included", yesNo(data.homologation)],
           ...(isTrue(data.homologation)
-            ? [["Self-chosen homologation included", yesNo(data.unassigned_homologation)]]
+            ? [[homologationLabels?.choice ?? "Self-chosen homologation included", yesNo(data.unassigned_homologation)]]
             : []),
         ])}
         ${renderReportTable(["Area", "Selection", "Value / credits"], [
           ...renderFreeRows(report.selected.freeRows),
-          ...renderFreeRows(homologationRows, "Homologation course"),
-          ...(hasHomologationCourses
-            ? renderCourseRows("Homologation course", report.selected.homologationCourses)
-            : []),
+          ...(currentHomologation ? [] : [
+            ...renderFreeRows(homologationRows, "Homologation course"),
+            ...renderCourseRows("Homologation course", report.selected.homologationCourses),
+          ]),
+          ...(useFormOrder ? internshipRows : []),
         ], "None selected")}
-        ${hasFreeSpaceCourses && !hasHomologationCourses
+        ${currentHomologation
+          ? renderHomologationTable([...report.selected.homologationCourses, ...homologationRows]) : ""}
+        ${!currentHomologation && hasFreeSpaceCourses && !hasHomologationCourses
           ? '<p class="summary-footnote">Homologation: None selected</p>'
           : ""}
       </section>
+      ${useFormOrder ? seminarAndGraduation : ""}
       <section class="summary-section">
         <h3>External university courses</h3>
         ${renderDetailsTable([
@@ -156,7 +211,7 @@ export function renderSummary(report, data, choiceLookup, labels = {}) {
           ["Changes to previous program", data.changes],
           ...(choiceLookup.getQuestion("core_deselected")
             ? [["Core course explanation", data.core_deselected]] : []),
-          ["Self-chosen homologation motivation", data.unassigned_motivation],
+          [homologationLabels?.motivation ?? "Self-chosen homologation motivation", data.unassigned_motivation],
           ["Seminar mismatch explanation", data.mismatch],
           ["Additional notes for the examination committee", data.committee_notes],
         ])}
@@ -164,26 +219,19 @@ export function renderSummary(report, data, choiceLookup, labels = {}) {
 
       <section class="summary-section">
         <h3>Credits subtotals</h3>
-        ${renderSubtotalsTable(report)}
+        ${useFormOrder
+          ? renderCreditSubtotalTable(creditSubtotals(report), CREDIT_SUBTOTALS)
+          : renderSubtotalsTable(report)}
       </section>
 
       <section class="summary-section">
         <h3>Validation Results</h3>
         <ul class="validation-list">
-          ${report.validations.map(renderValidationItem).join("")}
+          ${(useFormOrder ? validationsInFormOrder(report.validations) : report.validations).map(renderValidationItem).join("")}
         </ul>
       </section>
 
     </article>
-  `;
-}
-
-function renderSubtotal(label, value) {
-  return `
-    <div>
-      <dt>${escapeHtml(label)}</dt>
-      <dd>${escapeHtml(formatCredits(value))}</dd>
-    </div>
   `;
 }
 

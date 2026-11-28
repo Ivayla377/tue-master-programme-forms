@@ -1,5 +1,15 @@
 // Reads numeric programme rules and calculated values from SurveyJS data.
-import { sumCountedRows } from "./course-selection.js";
+import { FunctionFactory } from "survey-core";
+import { normalizeCourseCode, resolveChoiceCredits, selectedValues } from "./course-catalog.js";
+import { roundCredits, sumCountedRows } from "./course-selection.js";
+
+// Read the ECTS suffix from the same JSON choices that supply the dropdown.
+FunctionFactory.Instance.register("sumSelectedCourseCredits", ([choices, values]) => {
+  const selected = new Set(selectedValues(values).map(normalizeCourseCode));
+  const credits = (choices ?? []).reduce((total, choice) =>
+    total + (selected.delete(normalizeCourseCode(choice.value)) ? resolveChoiceCredits(choice) ?? 0 : 0), 0);
+  return roundCredits(credits);
+});
 
 // SurveyJS creates regex validators without the Unicode flag by default.
 export function enableUnicodePropertyPatterns(survey) {
@@ -8,8 +18,17 @@ export function enableUnicodePropertyPatterns(survey) {
   });
 }
 
+export function syncSurveyCreditInputs(survey, report) {
+  for (const [name, credits] of Object.entries(report.surveyCreditInputs ?? {})) {
+    const calculated = survey.getCalculatedValueByName(name);
+    const expression = String(credits);
+    if (calculated && calculated.expression !== expression) calculated.expression = expression;
+  }
+}
+
 // Matrix footers otherwise sum raw entries, including excluded duplicates.
 export function syncCourseCreditDisplays(survey, report, choiceLookup) {
+  syncSurveyCreditInputs(survey, report);
   for (const [name, rows] of Object.entries(report.manualCourseTables ?? {})) {
     const table = survey.getQuestionByName(name);
     const column = table?.columns?.find(({ name }) => name === "credits");

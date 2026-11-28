@@ -4,9 +4,14 @@ import { formatCredits } from "../../shared/credit-utils.js";
 
 export function buildEsValidations(values) {
   const { rules, route, sectionLabels } = values;
-  const electiveKind = route.usesStreams ? "stream" : "specialization";
+  const { electiveKind } = sectionLabels;
   const externalCourseCodes = values.externalCourseDisplayCodes.join(", ");
   const validations = [
+    ...(values.academicYear === "2026-2027" && values.routeSelectionValid ? [{
+      label: "Study track",
+      status: "success",
+      detail: route.label,
+    }] : []),
     {
       label: sectionLabels.mandatory,
       status: values.flags.commonMandatoryComplete ? "success" : "error",
@@ -15,16 +20,16 @@ export function buildEsValidations(values) {
         : `The fixed courses must total ${formatCredits(rules.commonMandatoryCredits, "credits")}.`,
     },
     ...(route.usesStreams ? [{
-      label: "Stream selection",
+      label: sectionLabels.selection,
       status: values.flags.hasExactlyOneStream ? "success" : "error",
       detail: values.flags.hasExactlyOneStream
-        ? `One stream selected: ${values.stream.label}.`
-        : `Please select one of the ${values.streamCount} ES streams.`,
+        ? `One ${electiveKind} selected: ${values.stream.label}.`
+        : `Please select one of the ${values.streamCount} ES ${electiveKind}s.`,
     },
     {
-      label: "Stream mandatory courses",
+      label: sectionLabels.specializationMandatory,
       status: values.flags.streamMandatoryComplete ? "success" : "error",
-      detail: `${formatCredits(values.streamMandatory)} / exactly ${formatCredits(rules.streamMandatoryCredits)} derived from the selected stream.`,
+      detail: `${formatCredits(values.streamMandatory)} / exactly ${formatCredits(rules.streamMandatoryCredits)} derived from the selected ${electiveKind}.`,
     }] : []),
     {
       label: sectionLabels.electives,
@@ -157,11 +162,11 @@ export function buildEsValidations(values) {
 
   if (values.invalidStreamElectiveCourses.length > 0) {
     validations.push({
-      label: route.usesStreams ? "Stream-elective eligibility" : "Specialization-elective eligibility",
+      label: sectionLabels.eligibility,
       status: "error",
       detail: `${values.invalidStreamElectiveCourses
         .map((item) => item.displayCode)
-        .join(", ")} excluded because it is not on the selected ${route.usesStreams ? "stream's" : "track's"} current PER list.`,
+        .join(", ")} excluded because it is not on the selected ${route.usesStreams ? `${electiveKind}'s` : "track's"} current PER list.`,
     });
   }
 
@@ -175,9 +180,9 @@ export function buildEsValidations(values) {
 
   if (values.staleStreamElectiveCourses.length > 0) {
     validations.push({
-      label: "Stale stream selections",
+      label: sectionLabels.staleSelections,
       status: "warning",
-      detail: `${values.staleStreamElectiveCourses.length} selection(s) from hidden/non-selected stream fields were ignored.`,
+      detail: `${values.staleStreamElectiveCourses.length} selection(s) from hidden/non-selected ${electiveKind} fields were ignored.`,
     });
   }
 

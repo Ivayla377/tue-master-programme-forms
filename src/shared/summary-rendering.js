@@ -1,7 +1,7 @@
 // Renders shared sidebar and printable-summary HTML for every programme.
 import { formatCredits } from "./credit-utils.js";
 
-export function renderEctsPanel(report, subtotalRows) {
+export function renderEctsPanel(report, subtotalRows, { hierarchical = false } = {}) {
   const state = report.hasErrors
     ? { label: "Review needed", status: "error" }
     : report.hasWarnings
@@ -18,12 +18,47 @@ export function renderEctsPanel(report, subtotalRows) {
         <span class="status-pill status-pill--${state.status}">${state.label}</span>
       </div>
       <dl class="ects-list">
-        ${subtotalRows.map(([key, label]) =>
-          renderSidebarSubtotal(label, report.subtotals[key])).join("")}
+        ${creditSubtotalRows(report.subtotals, subtotalRows, hierarchical).map(
+          ({ label, credits, className }) => renderSidebarSubtotal(label, credits, className),
+        ).join("")}
       </dl>
       ${renderSidebarValidations(report.validations)}
     </section>
   `;
+}
+
+export function renderCreditSubtotalTable(subtotals, rows, { hierarchical = true } = {}) {
+  const entries = hierarchical ? [...rows, ["total", "Overall program total"]] : rows;
+  return `
+    <table class="summary-table summary-table--subtotals">
+      <tbody>
+        ${creditSubtotalRows(subtotals, entries, hierarchical, true).map(
+          ({ label, credits, className }) => `
+            <tr${className ? ` class="${className}"` : ""}>
+              <th scope="row">${escapeHtml(label)}</th>
+              <td>${escapeHtml(formatCredits(credits))}</td>
+            </tr>
+          `,
+        ).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function creditSubtotalRows(subtotals, rows, hierarchical, printable = false) {
+  const result = [];
+  for (const [key, label, children = []] of rows) {
+    if (hierarchical && key === "total" && !printable) continue;
+    const className = printable && key === "total" ? "summary-row--group"
+      : hierarchical ? "credit-subtotal" : "";
+    result.push({ label, credits: subtotals[key], className });
+    if (!hierarchical) continue;
+    for (const [childKey, childLabel] of children) {
+      const credits = subtotals[childKey];
+      if (credits > 0) result.push({ label: childLabel, credits, className: "credit-subtotal__component" });
+    }
+  }
+  return result;
 }
 export function renderDetailsTable(rows) {
   return `
@@ -102,6 +137,38 @@ export function renderReportTable(
         `).join("")}
       </tbody>
     </table>
+  `;
+}
+
+export function selfChosenHomologationLabels(
+  choiceLookup,
+  choiceName = "self_chosen_homologation",
+  motivationName = "homologation_motivation",
+) {
+  return {
+    choice: questionTitle(choiceLookup, choiceName,
+      "Are any homologation courses self-chosen rather than assigned in the admission letter?"),
+    motivation: questionTitle(choiceLookup, motivationName, "Motivation self-chosen homologation courses"),
+  };
+}
+
+export function renderHomologationTable(courses) {
+  return `
+    <h4>Homologation courses</h4>
+    ${renderReportTable(
+      ["Course code", "Course name", "ECTS"],
+      courses.map(course => {
+        const status = course.duplicate ? "Not counted (duplicate)"
+          : course.counted === false || course.validCredits === false ? "Not counted" : "";
+        return {
+          cells: [String(course.displayCode ?? course.code ?? "").toUpperCase(),
+            course.title, status || formatCredits(course.credits)],
+          className: status ? "summary-row--not-counted" : "",
+        };
+      }),
+      "No homologation courses selected.",
+      "summary-table--course-data summary-table--three-course",
+    )}
   `;
 }
 
@@ -287,9 +354,9 @@ function questionTitle(choiceLookup, questionName, fallback) {
   );
 }
 
-function renderSidebarSubtotal(label, value) {
+function renderSidebarSubtotal(label, value, className) {
   return `
-    <div>
+    <div${className ? ` class="${className}"` : ""}>
       <dt>${escapeHtml(label)}</dt>
       <dd>${escapeHtml(formatCredits(value))}</dd>
     </div>

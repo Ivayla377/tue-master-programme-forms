@@ -243,6 +243,16 @@ export function buildDsaiValidations(values) {
     });
   }
 
+  if (values.missingHomologationSelection || values.invalidHomologationCourses?.length > 0) {
+    validations.push({
+      label: "Homologation courses",
+      status: "error",
+      detail: values.missingHomologationSelection
+        ? "Select the included homologation courses or answer No to homologation."
+        : "Select homologation courses from the course list.",
+    });
+  }
+
   if (values.internshipCredits > 0 && values.freeRowsCredits > 0) {
     validations.push({
       label: "Internship and free elective rows",

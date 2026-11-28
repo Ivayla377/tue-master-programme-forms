@@ -2,6 +2,7 @@
 import {
   courseFromValue,
   normalizeCourseCode,
+  selectedValues,
 } from "../../shared/course-catalog.js";
 import { isTrue } from "../../shared/credit-utils.js";
 import {
@@ -54,12 +55,15 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
   const readCourse = (value, questionName) =>
     courseFromValue(value, choiceLookup, questionName);
 
-  const mandatoryCourses = (isQst ? config.qstMandatoryCodes : config.mandatoryCodes).map((code) =>
-    readCourse(code, isQst ? IAM_QUESTION_NAMES.qstMandatory : IAM_QUESTION_NAMES.mandatory),
-  );
-  for (const course of mandatoryCourses) {
-    course.counted = claimCourse(course, "Mandatory courses", claimed, duplicates);
-  }
+  const fixed = config.hasSeparateGraduation
+    ? readFixedComponents(data, choiceLookup, claimed, duplicates, isQst)
+    : null;
+  const mandatoryCourses = fixed ? fixed.mandatory.courses
+    : (isQst ? config.qstMandatoryCodes : config.mandatoryCodes).map((code) => {
+      const course = readCourse(code, isQst ? IAM_QUESTION_NAMES.qstMandatory : IAM_QUESTION_NAMES.mandatory);
+      claimCourse(course, "Mandatory courses", claimed, duplicates);
+      return course;
+    });
 
   const internship = resolveInternship(data, choiceLookup, config);
   internship.component = internshipInSpecialization ? "Specialization electives" : "Free electives";
@@ -169,11 +173,11 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     "professional_portfolio_credits",
     mandatoryCredits.get(normalizeCourseCode(config.professionalPortfolioCode)) ?? 0,
   );
-  const finalProject = subtotal(
+  const finalProject = fixed ? fixed.graduation.credits : subtotal(
     "final_project_credits",
     mandatoryCredits.get(normalizeCourseCode(config.finalProjectCode)) ?? 0,
   );
-  const mandatory = subtotal("mandatory_credits", sumCountedCourses(mandatoryCourses));
+  const mandatory = fixed ? fixed.mandatory.credits : subtotal("mandatory_credits", sumCountedCourses(mandatoryCourses));
   const coreElectives = isQst ? 0 : subtotal(
     "core_elective_credits",
     sumCourses(coreSelection.courses),
@@ -207,23 +211,24 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     "listed_free_elective_credits",
     sumCourses(listedFreeSelection.courses),
   );
-  const assignedHomologation = subtotal(
+  const freeSpaceSubtotal = fixed ? (_, counted) => counted : subtotal;
+  const assignedHomologation = freeSpaceSubtotal(
     "assigned_homologation_credits",
     sumCountedRows(homologationRows),
   );
-  const selfChosenHomologation = subtotal(
+  const selfChosenHomologation = freeSpaceSubtotal(
     "self_chosen_homologation_credits",
     sumCountedRows(selfChosenHomologationRows),
   );
-  const homologation = subtotal(
+  const homologation = freeSpaceSubtotal(
     "homologation_credits",
     roundCredits(assignedHomologation + selfChosenHomologation),
   );
-  const freeElectiveRowsCredits = subtotal(
+  const freeElectiveRowsCredits = freeSpaceSubtotal(
     "manual_free_elective_credits",
     sumCountedRows(freeElectiveRows),
   );
-  const freeElectiveSpace = subtotal(
+  const freeElectiveSpace = freeSpaceSubtotal(
     "free_elective_space_credits",
     roundCredits(
       listedFreeElectives
@@ -232,10 +237,9 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
       + freeElectiveRowsCredits,
     ),
   );
-  const total = subtotal(
-    "total_programme_credits",
-    roundCredits(mandatory + coreAndSpecialization + freeElectiveSpace),
-  );
+  const allocatedTotal = roundCredits(mandatory + coreAndSpecialization + freeElectiveSpace
+    + (fixed ? finalProject : 0));
+  const total = fixed ? allocatedTotal : subtotal("total_programme_credits", allocatedTotal);
 
   const invalidManualRows = [
     ...mastermathRows,
@@ -276,6 +280,7 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     flags,
     rules,
     isQst,
+    fixed,
     qstSpecialization,
     invalidQstCourses: qstSelection.invalidCourses,
     coreElectives,
@@ -298,6 +303,14 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
 
   return {
     rules,
+    ...(fixed ? { surveyCreditInputs: {
+      assigned_homologation_credits: assignedHomologation,
+      self_chosen_homologation_credits: selfChosenHomologation,
+      homologation_credits: homologation,
+      manual_free_elective_credits: freeElectiveRowsCredits,
+      free_elective_space_credits: freeElectiveSpace,
+      total_programme_credits: total,
+    } } : {}),
     track: {
       isQst,
       label: config.trackChoices.find(choice => choice.value === (isQst ? "qst" : "standard"))?.text ?? "",
@@ -310,6 +323,10 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     },
     subtotals: {
       mandatory,
+      ...(fixed ? {
+        commonMandatory: fixed.common.credits,
+        qstMandatory: fixed.qst?.credits ?? 0,
+      } : {}),
       professionalPortfolio,
       finalProject,
       coreElectives,
@@ -329,6 +346,11 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     },
     selected: {
       mandatoryCourses,
+      ...(fixed ? {
+        commonMandatoryCourses: fixed.common.courses,
+        qstMandatoryCourses: fixed.qst?.courses ?? [],
+        graduationCourses: fixed.graduation.courses,
+      } : {}),
       qstSpecializationCourses: [...qstSelection.courses, ...qstSelection.duplicateCourses],
       invalidQstCourses: qstSelection.invalidCourses,
       coreElectiveCourses: [...coreSelection.courses, ...coreSelection.duplicateCourses],
@@ -351,6 +373,50 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
 }
 
 export const calculateEcts = calculateIam;
+
+function readFixedComponents(data, lookup, claimed, duplicates, isQst) {
+  function readGroup(questionName, component) {
+    const required = lookup.getChoices(questionName);
+    const values = Object.hasOwn(data, questionName)
+      ? selectedValues(data[questionName]) : lookup.getDefaultCodes(questionName);
+    const { courses, duplicateCourses, invalidCourses } = claimListedCourses({
+      values,
+      allowedCodes: required.map(course => course.code),
+      questionName,
+      component,
+      choiceLookup: lookup,
+      claimed,
+      duplicates,
+      invalidReason: "Not a required course in this group.",
+    });
+    const missing = required
+      .filter(course => !courses.some(counted => counted.code === course.code))
+      .map(course => course.displayCode);
+    return {
+      courses: [...courses, ...duplicateCourses, ...invalidCourses],
+      credits: sumCourses(courses),
+      requiredCredits: sumCourses(required),
+      missing,
+      complete: required.length > 0 && missing.length === 0
+        && duplicateCourses.length === 0 && invalidCourses.length === 0,
+    };
+  }
+
+  const common = readGroup(IAM_QUESTION_NAMES.mandatory, "Mandatory courses");
+  const qst = isQst ? readGroup(IAM_QUESTION_NAMES.qstMandatory, "Mandatory courses") : null;
+  return {
+    common,
+    qst,
+    mandatory: {
+      courses: [...common.courses, ...(qst?.courses ?? [])],
+      credits: roundCredits(common.credits + (qst?.credits ?? 0)),
+      requiredCredits: roundCredits(common.requiredCredits + (qst?.requiredCredits ?? 0)),
+      missing: [...common.missing, ...(qst?.missing ?? [])],
+      complete: common.complete && (qst?.complete ?? true),
+    },
+    graduation: readGroup(IAM_QUESTION_NAMES.graduation, "Graduation project"),
+  };
+}
 
 function resolveInternship(data, choiceLookup, config) {
   const selected = isTrue(data.internship);

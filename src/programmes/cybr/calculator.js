@@ -17,7 +17,7 @@ import {
   sumCountedRows,
   sumCourses,
 } from "../../shared/course-selection.js";
-import { allocateCoursesToTarget } from "../../shared/elective-allocation.js";
+import { allocateCoursesToTarget, allocateCreditsToTarget } from "../../shared/elective-allocation.js";
 import { readNumericValue } from "../../shared/survey-rules.js";
 import { validationState } from "../../shared/validation-utils.js";
 import {
@@ -47,6 +47,7 @@ export const normalizeCode = normalizeCourseCode;
 
 export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()) {
   const config = choiceLookup.cybrConfig;
+  const { separateMcsAllocation } = config;
   const rules = resolveCybrRules(data, config);
   const duplicates = [];
   const claimed = createCourseClaims(choiceLookup);
@@ -93,12 +94,12 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
     claimed,
     duplicates,
   });
-  const cybrElectiveAllocation = allocateCoursesToTarget(
-    cybrSelection.courses,
-    rules.cybrElectiveMinimum,
-  );
-  const requiredCybrElectiveCourses = cybrElectiveAllocation.required;
-  const excessCybrElectiveCourses = cybrElectiveAllocation.excess;
+  const countedCybrCredits = sumCourses(cybrSelection.courses);
+  const cybrElectiveAllocation = separateMcsAllocation
+    ? allocateCreditsToTarget(countedCybrCredits, rules.cybrElectiveMinimum)
+    : allocateCoursesToTarget(cybrSelection.courses, rules.cybrElectiveMinimum);
+  const requiredCybrElectiveCourses = cybrElectiveAllocation.required ?? cybrSelection.courses;
+  const excessCybrElectiveCourses = cybrElectiveAllocation.excess ?? [];
   for (const course of excessCybrElectiveCourses) {
     renameCourseClaim(
       course,
@@ -148,7 +149,8 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
 
   const useCalculatedValues =
     // Mixed-credit catalogues use course metadata, including imported selections.
-    !config.hasVariableMcsCredits
+    !separateMcsAllocation
+    && !config.hasVariableMcsCredits
     && duplicates.length === 0
     && cybrSelection.invalidCourses.length === 0
     && mcsSelection.invalidCourses.length === 0
@@ -170,7 +172,7 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
   );
   const cybrElectivesSelected = subtotal(
     "cybr_elective_credits_selected",
-    sumCourses(cybrSelection.courses),
+    countedCybrCredits,
   );
   const cybrElectivesRequired = subtotal(
     "cybr_elective_credits_required",
@@ -198,6 +200,11 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
       mcsCourseElectives + manualMcsElectives + internshipCredits,
     ),
   );
+  const mcsAllocation = separateMcsAllocation
+    ? allocateCreditsToTarget(mcsElectives, rules.mcsMinimum)
+    : { requiredCredits: 0, excessCredits: mcsElectives };
+  const mcsElectivesRequired = mcsAllocation.requiredCredits;
+  const internshipAllocated = Math.min(internshipCredits, mcsElectivesRequired);
   const homologationCourses = subtotal(
     "homologation_course_credits",
     sumCountedRows(homologationRows),
@@ -214,13 +221,13 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
   const freeElectiveSpace = subtotal(
     "free_elective_space_credits",
     roundCredits(
-      cybrElectivesExcess + mcsElectives + otherFreeElectives,
+      cybrElectivesExcess + mcsAllocation.excessCredits + otherFreeElectives,
     ),
   );
   const total = subtotal(
     "total_programme_credits",
     roundCredits(
-      mandatory + cybrElectivesRequired + freeElectiveSpace,
+      mandatory + cybrElectivesRequired + mcsElectivesRequired + freeElectiveSpace,
     ),
   );
 
@@ -232,7 +239,9 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
   const cybrElectiveCount = cybrSelection.courses.length;
   const flags = {
     mandatoryComponentsComplete:
-      graduation.valid && mandatory >= rules.mandatoryCredits,
+      graduation.valid && (separateMcsAllocation
+        ? mandatory === rules.mandatoryCredits
+        : mandatory >= rules.mandatoryCredits),
     cybrElectiveMinimumMet:
       cybrElectivesSelected >= rules.cybrElectiveMinimum,
     mcsMinimumMet: mcsElectives >= rules.mcsMinimum,
@@ -248,7 +257,8 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
   const validations = buildCybrValidations({
     flags,
     rules,
-    graduation,
+    separateMcsAllocation,
+    mandatory,
     cybrElectives: cybrElectivesSelected,
     cybrElectiveCount,
     mcsElectives,
@@ -263,11 +273,25 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
     internship,
   });
 
+  const surveyCreditInputs = separateMcsAllocation ? {
+    mandatory_fixed_credits: mandatoryFixed,
+    graduation_credits: graduationCredits,
+    cybr_elective_count: cybrElectiveCount,
+    cybr_elective_credits_selected: cybrElectivesSelected,
+    mcs_course_count: mcsSelection.courses.length,
+    mcs_course_credits: mcsCourseElectives,
+    manual_mcs_elective_credits: manualMcsElectives,
+    internship_credits: internshipCredits,
+    manual_free_elective_credits: manualFreeElectives,
+    homologation_course_credits: homologationCourses,
+  } : null;
+
   return {
+    separateMcsAllocation,
     rules,
-    allocationCredits: {
-      cybr_elective_credits_excess: cybrElectivesExcess,
-    },
+    ...(surveyCreditInputs
+      ? { surveyCreditInputs }
+      : { allocationCredits: { cybr_elective_credits_excess: cybrElectivesExcess } }),
     manualCourseTables: {
       free_electives: freeElectiveRows,
       homologation_courses: homologationRows,
@@ -285,6 +309,12 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
       manualMcsElectives,
       internship: internshipCredits,
       mcsElectives,
+      ...(separateMcsAllocation ? {
+        mcsElectivesRequired,
+        mcsElectivesExcess: mcsAllocation.excessCredits,
+        internshipAllocated,
+        mcsAllocatedWithoutInternship: roundCredits(mcsElectivesRequired - internshipAllocated),
+      } : {}),
       manualFreeElectives,
       homologationCourses,
       homologation,
@@ -315,6 +345,10 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
 
 export const calculateEcts = calculateCybr;
 
+// Keep SurveyJS's allocation expressions driven by the same eligible, counted
+// inputs used by the sidebar, table footers and report.
+export { syncSurveyCreditInputs as syncCybrCreditInputs } from "../../shared/survey-rules.js";
+
 function resolveGraduation(choiceLookup, config, claimed, duplicates) {
   const courses = config.graduationCodes.map((code) =>
     courseFromValue(code, choiceLookup, CYBR_QUESTION_NAMES.graduation)
@@ -329,7 +363,7 @@ function resolveGraduation(choiceLookup, config, claimed, duplicates) {
   }
   return {
     valid: courses.length > 0
-      && courses.length === config.graduationCodes.length,
+      && (!config.separateMcsAllocation || courses.every(course => course.counted)),
     courses,
   };
 }

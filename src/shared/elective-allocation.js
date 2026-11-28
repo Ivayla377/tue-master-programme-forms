@@ -1,8 +1,9 @@
+import { roundCredits } from "./course-selection.js";
+
 /**
  * Allocates whole courses to a credit requirement in selection order.
  *
- * Programme elective lists currently contain 5 ECTS courses and their targets
- * are multiples of 5, so courses never need splitting between sections.
+ * Use for programmes that allocate whole courses between sections.
  */
 export function allocateCoursesToTarget(courses, targetCredits) {
   const required = [];
@@ -32,4 +33,13 @@ function sumCourseCredits(courses) {
     (total, course) => total + (Number(course?.credits) || 0),
     0,
   );
+}
+
+// Use when a course can contribute to both a requirement and the elective space.
+export function allocateCreditsToTarget(selectedCredits, targetCredits) {
+  const requiredCredits = Math.min(selectedCredits, targetCredits);
+  return {
+    requiredCredits,
+    excessCredits: roundCredits(selectedCredits - requiredCredits),
+  };
 }

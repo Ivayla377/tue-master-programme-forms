@@ -672,7 +672,7 @@
               "type": "html",
               "name": "specialization_excess_notice",
               "visibleIf": "{credits_specialization_excess} > 0",
-              "html": "<p class='elective-allocation-note'>*The specialization requirement is filled. Additional selected courses count towards your free-elective space. Edit the choices above to change them.</p>"
+              "html": "<p class='elective-allocation-note'>The required {credits_specialization_course_target} credits are filled. The additional {credits_specialization_excess} credits count towards the free-elective space.</p>"
             }
           ]
         },
@@ -680,7 +680,7 @@
           "type": "panel",
           "name": "internship_panel",
           "title": "Internship",
-          "description": "An internship is optional and contributes 15 credits to the specialization-elective total. For an external internship, the graduation project must be executed internally. For an internal internship, you cannot graduate with the same supervisor.",
+          "description": "An internship is optional and contributes 15 credits to the specialization-elective total. Students who complete an external internship may not conduct their graduation project externally, and students who complete both their internship and graduation project at TU/e must have different supervisors for each.",
           "elements": [
             {
               "type": "boolean",
@@ -739,7 +739,7 @@
               "type": "html",
               "name": "specialization_excess_free_electives_notice",
               "visibleIf": "{credits_specialization_excess} > 0",
-              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional specialization courses already count towards this free-elective space. To change them, return to the previous Specialization page and edit your selection.</p>"
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional specialization electives contribute {credits_specialization_excess} credits to the free-elective space. To change them, return to the Specialization electives and internship page and edit your selection.</p>"
             },
             {
               "type": "matrixdynamic",
@@ -797,7 +797,7 @@
           "type": "panel",
           "name": "homologation_panel",
           "title": "Homologation courses",
-          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see assigned homologation courses. It is also possible to pick a maximum of three bachelor courses yourself to compensate deficiencies, if you think it is necessary.",
+          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see which homologation courses have been assigned to you.",
           "elements": [
             {
               "type": "boolean",
@@ -813,30 +813,31 @@
               "description": "Add courses up to a maximum of {rule_homologation_max_credits} credits.",
               "isRequired": true,
               "requiredIf": "{homologation} = true",
+              "clearIfInvisible": "onHidden",
               "columns": [
                 {
                   "name": "code",
                   "title": "Course code",
-                  "isRequired": true,
-                  "width": "7em",
+                  "placeholder": "Enter course code",
                   "cellType": "text",
-                  "inputType": "text"
+                  "isRequired": true,
+                  "width": "8em"
                 },
                 {
-                  "name": "name",
-                  "title": "Course title",
-                  "isRequired": true,
+                  "name": "title",
+                  "title": "Course name",
+                  "placeholder": "Enter course name",
                   "cellType": "text",
-                  "inputType": "text"
+                  "isRequired": true
                 },
                 {
                   "name": "credits",
-                  "title": "Credits",
+                  "title": "ECTS",
+                  "placeholder": "Enter ECTS",
                   "cellType": "text",
                   "inputType": "number",
-                  "min": 0,
                   "isRequired": true,
-                  "width": "5em",
+                  "width": "6em",
                   "totalType": "sum",
                   "totalDisplayStyle": "decimal",
                   "validators": [
@@ -849,12 +850,10 @@
                 }
               ],
               "rowCount": 0,
+              "minRowCount": 1,
               "confirmDelete": true,
               "addRowText": "Add homologation course",
-              "confirmDeleteText": "Remove this homologation course?",
-              "cellType": "text",
-              "minRowCount": 1,
-              "clearIfInvisible": "onHidden"
+              "confirmDeleteText": "Remove this homologation course?"
             },
             {
               "type": "boolean",
@@ -1122,6 +1121,11 @@
     {
       "name": "credits_specialization_excess",
       "expression": "iif({credits_specialization_courses_selected} > {credits_specialization_course_target}, {credits_specialization_courses_selected} - {credits_specialization_course_target}, 0)",
+      "includeIntoResult": true
+    },
+    {
+      "name": "credits_homologation",
+      "expression": "iif({homologation} = true, sumInArray({homologation_courses}, 'credits', {code} notempty and {title} notempty and {credits} > 0), 0)",
       "includeIntoResult": true
     }
   ]

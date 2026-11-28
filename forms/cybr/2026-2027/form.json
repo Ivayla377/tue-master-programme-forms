@@ -235,31 +235,30 @@
           "type": "panel",
           "name": "graduation_courses_panel",
           "title": "Graduation courses",
-          "description": "The applicable course code depends on whether the graduation project is carried out through M&CS or Electrical Engineering.",
           "elements": [
             {
               "type": "checkbox",
               "name": "graduation_courses",
               "title": "Graduation project",
               "defaultValue": [
-                "2imc05 / 5t514",
-                "2imc00 / 5t746",
+                "2imc05",
+                "2imc00",
                 "2imr10"
               ],
               "correctAnswer": [
-                "2imc05 / 5t514",
-                "2imc00 / 5t746",
+                "2imc05",
+                "2imc00",
                 "2imr10"
               ],
               "readOnly": true,
               "choices": [
                 {
-                  "value": "2imc05 / 5t514",
-                  "text": "2IMC05 / 5T514 - Preparation Graduation Project (10 ECTS)"
+                  "value": "2imc05",
+                  "text": "2IMC05 Preparation Graduation Project (10 ECTS)"
                 },
                 {
-                  "value": "2imc00 / 5t746",
-                  "text": "2IMC00 / 5T746 - Graduation Project (30 ECTS)"
+                  "value": "2imc00",
+                  "text": "2IMC00 Master Project (30 ECTS)"
                 },
                 {
                   "value": "2imr10",
@@ -278,7 +277,7 @@
               "type": "tagbox",
               "name": "cybr_electives",
               "title": "Select your Cybersecurity electives",
-              "description": "Select at least 15 credits of Cybersecurity electives.",
+              "description": "Select {rule_cybr_elective_min_credits} credits from the following Cybersecurity electives.",
               "isRequired": true,
               "choices": [
                 {
@@ -319,26 +318,26 @@
               "type": "html",
               "name": "cybr_elective_excess_notice",
               "visibleIf": "{cybr_elective_credits_excess} > 0",
-              "html": "<p class='elective-allocation-note'>The Cybersecurity-elective requirement of 15 credits is filled. Additional selected courses count toward the free-elective space.</p>"
+              "html": "<p class='elective-allocation-note'>The required {rule_cybr_elective_min_credits} credits are filled. The additional {cybr_elective_credits_excess} credits count towards the free-elective space.</p>"
             }
           ]
         }
       ]
     },
     {
-      "name": "free_space",
-      "title": "Free-elective space",
-      "description": "The free-elective space is 35 credits. It includes at least 20 credits of IAM or CSE courses and can also be filled with Cybersecurity electives above the required 15 credits, other free electives, homologation courses or an internship.",
+      "name": "mcs_courses",
+      "title": "IAM/CSE courses",
+      "description": "Select {rule_mcs_min_credits} credits from IAM and CSE courses. An optional internship contributes {rule_internship_credits} credits towards this requirement.",
       "elements": [
         {
           "type": "panel",
           "name": "mcs_electives_panel",
-          "title": "M&CS courses",
+          "title": "IAM/CSE course selection",
           "elements": [
             {
               "type": "tagbox",
               "name": "mcs_course_electives",
-              "title": "IAM and CSE courses",
+              "title": "IAM/CSE courses",
               "description": "Search for and select the courses included in your program.",
               "choices": [
                 {
@@ -642,13 +641,13 @@
             {
               "type": "boolean",
               "name": "other_mcs_courses",
-              "title": "Do you include other M&CS courses not shown above?",
+              "title": "Do you include other IAM/CSE courses not shown above?",
               "isRequired": true
             },
             {
               "type": "matrixdynamic",
               "name": "mcs_other_courses",
-              "title": "Other M&CS courses",
+              "title": "Other IAM/CSE courses",
               "description": "Add eligible IAM or CSE courses that are not shown above.",
               "columns": [
                 {
@@ -686,15 +685,73 @@
               ],
               "rowCount": 0,
               "confirmDelete": true,
-              "addRowText": "Add M&CS course",
+              "addRowText": "Add IAM/CSE course",
               "confirmDeleteText": "Remove this course?",
               "visibleIf": "{other_mcs_courses} = true",
               "isRequired": true,
               "requiredIf": "{other_mcs_courses} = true"
+            },
+            {
+              "type": "html",
+              "name": "mcs_elective_excess_notice",
+              "visibleIf": "{mcs_elective_credits_excess} > 0",
+              "html": "<p class='elective-allocation-note'>The required {rule_mcs_min_credits} credits are filled. The additional {mcs_elective_credits_excess} credits count towards the free-elective space.</p>"
             }
-          ],
-          "description": "Include at least 20 credits from IAM and CSE courses. An included 2IMC10 internship also counts toward this subtotal."
+          ]
         },
+        {
+          "type": "panel",
+          "name": "internship_panel",
+          "title": "Internship",
+          "description": "An internship is optional and contributes 15 credits to the IAM/CSE course requirement. Students who complete an external internship may not conduct their graduation project externally, and students who complete both their internship and graduation project at TU/e must have different supervisors for each.",
+          "elements": [
+            {
+              "type": "boolean",
+              "name": "internship",
+              "title": "Do you include an internship (2IMC10)?",
+              "isRequired": true
+            },
+            {
+              "type": "checkbox",
+              "name": "internship_course_display",
+              "title": "Internship metadata",
+              "readOnly": true,
+              "visible": false,
+              "defaultValue": [
+                "2imc10"
+              ],
+              "choices": [
+                {
+                  "value": "2imc10",
+                  "text": "2IMC10 Internship (15 ECTS)"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "internship_supervisor",
+              "visibleIf": "{internship} = true",
+              "title": "Internship supervisor (if known)",
+              "isRequired": true,
+              "requiredIf": "{internship} = true",
+              "placeholder": "Supervisor name",
+              "validators": [
+                {
+                  "type": "regex",
+                  "text": "Names must not contain numbers.",
+                  "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "free_space",
+      "title": "Free-elective space",
+      "description": "The free-elective space is {rule_free_elective_space_min_credits} credits. It can be filled with free electives and homologation courses.",
+      "elements": [
         {
           "type": "panel",
           "name": "free_electives_panel",
@@ -705,7 +762,13 @@
               "type": "html",
               "name": "cybr_elective_excess_free_electives_notice",
               "visibleIf": "{cybr_elective_credits_excess} > 0",
-              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional Cybersecurity electives already contribute {cybr_elective_credits_excess} credits to this free-elective space.</p>"
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional Cybersecurity electives contribute {cybr_elective_credits_excess} credits to the free-elective space. To change them, return to the Mandatory and Cybersecurity courses page and edit your selection.</p>"
+            },
+            {
+              "type": "html",
+              "name": "mcs_elective_excess_free_electives_notice",
+              "visibleIf": "{mcs_elective_credits_excess} > 0",
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional IAM/CSE courses contribute {mcs_elective_credits_excess} credits to the free-elective space. To change them, return to the IAM/CSE courses page and edit your selection.</p>"
             },
             {
               "type": "matrixdynamic",
@@ -760,7 +823,7 @@
           "type": "panel",
           "name": "homologation_panel",
           "title": "Homologation courses",
-          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see assigned homologation courses. It is also possible to pick bachelor courses up to a maximum of 15 credits yourself to compensate deficiencies, if you think it is necessary.",
+          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see which homologation courses have been assigned to you.",
           "elements": [
             {
               "type": "boolean",
@@ -773,47 +836,50 @@
               "name": "homologation_courses",
               "visibleIf": "{homologation} = true",
               "title": "Included homologation courses",
-              "description": "Add courses up to a maximum of 15 credits.",
+              "description": "Add courses up to a maximum of {rule_homologation_max_credits} credits.",
+              "isRequired": true,
+              "requiredIf": "{homologation} = true",
+              "clearIfInvisible": "onHidden",
               "columns": [
                 {
                   "name": "code",
                   "title": "Course code",
+                  "placeholder": "Enter course code",
+                  "cellType": "text",
                   "isRequired": true,
-                  "width": "8em",
-                  "cellType": "text"
+                  "width": "8em"
                 },
                 {
                   "name": "title",
-                  "title": "Course title",
-                  "isRequired": true,
-                  "cellType": "text"
+                  "title": "Course name",
+                  "placeholder": "Enter course name",
+                  "cellType": "text",
+                  "isRequired": true
                 },
                 {
                   "name": "credits",
                   "title": "ECTS",
-                  "isRequired": true,
-                  "width": "6em",
+                  "placeholder": "Enter ECTS",
                   "cellType": "text",
                   "inputType": "number",
-                  "min": 0.1,
-                  "step": 0.1,
+                  "isRequired": true,
+                  "width": "6em",
                   "totalType": "sum",
                   "totalDisplayStyle": "decimal",
                   "validators": [
                     {
-                      "type": "numeric",
-                      "text": "Enter a positive credit value.",
-                      "minValue": 0.1
+                      "type": "expression",
+                      "expression": "{row.credits} > 0",
+                      "text": "Enter a positive credit value."
                     }
                   ]
                 }
               ],
               "rowCount": 0,
+              "minRowCount": 1,
               "confirmDelete": true,
               "addRowText": "Add homologation course",
-              "confirmDeleteText": "Remove this homologation course?",
-              "isRequired": true,
-              "requiredIf": "{homologation} = true"
+              "confirmDeleteText": "Remove this homologation course?"
             },
             {
               "type": "boolean",
@@ -832,52 +898,6 @@
               "description": "Explain the deficiency addressed by each self-chosen bachelor course and for which master-level courses they are required.",
               "isRequired": true,
               "requiredIf": "{homologation} = true and {self_chosen_homologation} = true"
-            }
-          ]
-        },
-        {
-          "type": "panel",
-          "name": "internship_panel",
-          "title": "Internship",
-          "description": "An internship is optional and contributes 15 credits to the free-elective total. For an external internship, the graduation project must be executed internally. For an internal internship, you cannot graduate with the same supervisor.",
-          "elements": [
-            {
-              "type": "boolean",
-              "name": "internship",
-              "title": "Do you include an internship (2IMC10)?",
-              "isRequired": true
-            },
-            {
-              "type": "checkbox",
-              "name": "internship_course_display",
-              "title": "Internship metadata",
-              "readOnly": true,
-              "visible": false,
-              "defaultValue": [
-                "2imc10"
-              ],
-              "choices": [
-                {
-                  "value": "2imc10",
-                  "text": "2IMC10 Internship (15 ECTS)"
-                }
-              ]
-            },
-            {
-              "type": "text",
-              "name": "internship_supervisor",
-              "visibleIf": "{internship} = true",
-              "title": "Internship supervisor (if known)",
-              "isRequired": true,
-              "requiredIf": "{internship} = true",
-              "placeholder": "Supervisor name",
-              "validators": [
-                {
-                  "type": "regex",
-                  "text": "Names must not contain numbers.",
-                  "regex": "^(?!\\s*$)(?![\\s\\S]*\\p{Nd})\\D+$"
-                }
-              ]
             }
           ]
         }
@@ -1012,7 +1032,7 @@
     },
     {
       "name": "rule_free_elective_space_min_credits",
-      "expression": "35",
+      "expression": "15",
       "includeIntoResult": true
     },
     {
@@ -1082,7 +1102,17 @@
     },
     {
       "name": "mcs_elective_credits",
-      "expression": "{mcs_course_credits} + {manual_mcs_elective_credits} + {internship_credits}",
+      "expression": "round({mcs_course_credits} + {manual_mcs_elective_credits} + {internship_credits}, 3)",
+      "includeIntoResult": true
+    },
+    {
+      "name": "mcs_elective_credits_required",
+      "expression": "iif({mcs_elective_credits} > {rule_mcs_min_credits}, {rule_mcs_min_credits}, {mcs_elective_credits})",
+      "includeIntoResult": true
+    },
+    {
+      "name": "mcs_elective_credits_excess",
+      "expression": "round({mcs_elective_credits} - {mcs_elective_credits_required}, 3)",
       "includeIntoResult": true
     },
     {
@@ -1107,12 +1137,12 @@
     },
     {
       "name": "free_elective_space_credits",
-      "expression": "{cybr_elective_credits_excess} + {mcs_elective_credits} + {other_free_elective_credits}",
+      "expression": "round({cybr_elective_credits_excess} + {mcs_elective_credits_excess} + {other_free_elective_credits}, 3)",
       "includeIntoResult": true
     },
     {
       "name": "total_programme_credits",
-      "expression": "{mandatory_credits} + {cybr_elective_credits_required} + {free_elective_space_credits}",
+      "expression": "round({mandatory_credits} + {cybr_elective_credits_required} + {mcs_elective_credits_required} + {free_elective_space_credits}, 3)",
       "includeIntoResult": true
     }
   ]

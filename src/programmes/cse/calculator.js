@@ -214,6 +214,8 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
   });
 
   return {
+    ...(choiceLookup.getQuestion("programme_academic_year")?.defaultValue === "2026-2027"
+      ? { surveyCreditInputs: { credits_homologation: homologationCredits } } : {}),
     allocationCredits: {
       credits_specialization_excess: specializationExcessCredits,
     },

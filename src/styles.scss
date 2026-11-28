@@ -219,9 +219,45 @@ select {
 .ects-list dd {
   font-size: 0.88rem;
   margin: 0;
-  color: var(--ink);
+  color: var(--muted);
   font-weight: 500;
   white-space: nowrap;
+}
+
+.ects-list .credit-subtotal {
+  border-bottom: 0;
+  padding-bottom: 5px;
+}
+
+.ects-list .credit-subtotal:not(:first-child) {
+  border-top: 1px solid var(--line);
+}
+
+.ects-list .credit-subtotal dt {
+  font-weight: 600;
+}
+
+.ects-list .credit-subtotal dd {
+  font-weight: 400;
+}
+
+.ects-list .credit-subtotal__component {
+  border-bottom: 0;
+  padding: 3px 0 3px 1rem;
+}
+
+.ects-list .credit-subtotal:has(+ .credit-subtotal__component) {
+  padding-bottom: 2px;
+}
+
+.ects-list .credit-subtotal__component:has(+ .credit-subtotal) {
+  padding-bottom: 6px;
+}
+
+.ects-list .credit-subtotal__component dt,
+.ects-list .credit-subtotal__component dd {
+  font-size: 0.82rem;
+  font-weight: 400;
 }
 
 .survey-shell {
@@ -553,6 +589,16 @@ body:not(.is-first-survey-page) #surveyElement .sd-root-modern > .sd-container-m
 .summary-table--subtotals td {
   font-size: inherit;
   line-height: inherit;
+}
+
+.summary-table--subtotals .credit-subtotal th,
+.summary-table--subtotals .credit-subtotal td {
+  font-weight: 600;
+}
+
+.summary-table--subtotals .credit-subtotal__component th {
+  padding-left: 1.35rem;
+  font-weight: 400;
 }
 
 .summary-table--details .muted {
@@ -1153,6 +1199,16 @@ body:not(.is-first-survey-page) #surveyElement .sd-root-modern > .sd-container-m
   .summary-table--details th,
   .summary-table--subtotals th {
     font-weight: 500 !important;
+  }
+
+  .summary-table--subtotals .credit-subtotal th,
+  .summary-table--subtotals .credit-subtotal td {
+    font-weight: 700 !important;
+  }
+
+  .summary-table--subtotals .credit-subtotal__component th {
+    padding-left: 14pt !important;
+    font-weight: 400 !important;
   }
 
   .summary-table--details th,

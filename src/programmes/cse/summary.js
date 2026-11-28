@@ -8,8 +8,11 @@ import {
   formatMonthYear,
   formatText,
   graduationClusterDetails,
+  renderCreditSubtotalTable,
   renderDetailsTable,
   renderEctsPanel as renderSharedEctsPanel,
+  renderHomologationTable,
+  selfChosenHomologationLabels,
   renderReportTable as renderSharedReportTable,
   renderValidationItem,
 } from "../../shared/summary-rendering.js";
@@ -34,11 +37,32 @@ const SUMMARY_SUBTOTAL_ROWS = [
   ...PANEL_SUBTOTAL_ROWS.slice(6),
 ];
 
-export function renderCseEctsPanel(report) {
+const CREDIT_SUBTOTALS = [
+  ["foundational", "Foundational courses"],
+  ["extra", "Extra courses"],
+  ["specialization", "Specialization electives", [
+    ["specializationCourses", "Specialization courses"],
+    ["internship", "Internship"],
+  ]],
+  ["freeSpace", "Free-elective space", [
+    ["specializationExcess", "Additional specialization electives"],
+    ["manualFreeElectives", "Free electives"],
+    ["homologation", "Homologation"],
+  ]],
+  ["seminar", "Seminar"],
+  ["graduation", "Graduation project"],
+];
+
+export function renderCseEctsPanel(report, labels = {}) {
+  if (labels.year === "2026-2027") {
+    return renderSharedEctsPanel(report, CREDIT_SUBTOTALS, { hierarchical: true });
+  }
   return renderSharedEctsPanel(report, PANEL_SUBTOTAL_ROWS);
 }
 
 export function renderCseSummary(report, data, choiceLookup, labels = {}) {
+  const current = labels.year === "2026-2027" || Boolean(report.surveyCreditInputs);
+  const homologationLabels = current ? selfChosenHomologationLabels(choiceLookup) : null;
   const personalInfo = data.personal_info ?? {};
   const summaryEyebrow = labels.summaryEyebrow ?? "CSE Program of Examinations";
   const summaryTitle = labels.summaryTitle ?? "Form 1: CSE Program of Examinations";
@@ -136,7 +160,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
         ${renderDetailsTable([
           ["Homologation included", yesNo(data.homologation)],
           ...(isTrue(data.homologation)
-            ? [["Self-chosen homologation included", yesNo(data.self_chosen_homologation)]]
+            ? [[homologationLabels?.choice ?? "Self-chosen homologation included", yesNo(data.self_chosen_homologation)]]
             : []),
         ])}
         ${renderReportTable(["Type", "Course code", "Course title", "Credits"], [
@@ -156,16 +180,17 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
               row.duplicate ? "Not counted (duplicate)" : row.validCredits && row.counted !== false ? formatCredits(row.credits) : "Not counted",
             ],
           })),
-          ...report.selected.homologationRows.map((row) => ({
+          ...(current ? [] : report.selected.homologationRows.map((row) => ({
             cells: [
               "Homologation",
               row.code,
               row.title,
               row.duplicate ? "Not counted (duplicate)" : row.validCredits && row.counted !== false ? formatCredits(row.credits) : "Not counted",
             ],
-          })),
-        ], "None selected")}
-        ${hasFreeSpaceCourses && !hasHomologationCourses
+          }))),
+        ], current ? "No other free electives entered." : "None selected")}
+        ${current ? renderHomologationTable(report.selected.homologationRows) : ""}
+        ${!current && hasFreeSpaceCourses && !hasHomologationCourses
           ? '<p class="summary-footnote">Homologation: None selected</p>'
           : ""}
       </section>
@@ -213,14 +238,16 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
         <h3>Notes for the examination committee</h3>
         ${renderNotes([
           ["Changes to previous program", data.changes],
-          ["Self-chosen homologation motivation", data.homologation_motivation],
+          [homologationLabels?.motivation ?? "Self-chosen homologation motivation", data.homologation_motivation],
           ["Additional notes for the examination committee", data.committee_notes],
         ])}
       </section>
 
       <section class="summary-section">
         <h3>Credits subtotals</h3>
-        ${renderSubtotalsTable(report)}
+        ${labels.year === "2026-2027"
+          ? renderCreditSubtotalTable(report.subtotals, CREDIT_SUBTOTALS)
+          : renderSubtotalsTable(report)}
       </section>
 
       <section class="summary-section">

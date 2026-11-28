@@ -129,12 +129,11 @@
             {
               "type": "checkbox",
               "name": "mandatory_components_display",
-              "title": "The following courses are already included:",
+              "title": "{mandatory_courses_title}",
               "readOnly": true,
               "defaultValue": [
                 "2mmr10",
-                "2mmr70",
-                "2mmr30"
+                "2mmr70"
               ],
               "choices": [
                 {
@@ -144,40 +143,23 @@
                 {
                   "value": "2mmr70",
                   "text": "2MMR70 Toolkit of Computation (5 ECTS)"
-                },
-                {
-                  "value": "2mmr30",
-                  "text": "2MMR30 Final Project (30 ECTS)"
                 }
-              ],
-              "visibleIf": "{program_track} <> 'qst'",
-              "clearIfInvisible": "none"
+              ]
             },
             {
               "type": "checkbox",
               "name": "qst_mandatory_components_display",
-              "title": "The following courses are already included:",
+              "title": "QST mandatory courses",
               "visibleIf": "{program_track} = 'qst'",
               "clearIfInvisible": "none",
               "readOnly": true,
               "defaultValue": [
-                "2mmr70",
-                "2mmr10",
                 "2mms10",
                 "35qst",
                 "2mma15",
-                "2mmd10",
-                "2mmr30"
+                "2mmd10"
               ],
               "choices": [
-                {
-                  "value": "2mmr70",
-                  "text": "2MMR70 Toolkit of Computation (5 ECTS)"
-                },
-                {
-                  "value": "2mmr10",
-                  "text": "2MMR10 Professional Portfolio (5 ECTS)"
-                },
                 {
                   "value": "2mms10",
                   "text": "2MMS10 Probability and Stochastics 1 (5 ECTS)"
@@ -193,7 +175,18 @@
                 {
                   "value": "2mmd10",
                   "text": "2MMD10 Optimization (5 ECTS)"
-                },
+                }
+              ]
+            },
+            {
+              "type": "checkbox",
+              "name": "graduation_project_display",
+              "title": "Graduation project",
+              "readOnly": true,
+              "defaultValue": [
+                "2mmr30"
+              ],
+              "choices": [
                 {
                   "value": "2mmr30",
                   "text": "2MMR30 Final Project (30 ECTS)"
@@ -241,7 +234,7 @@
           "type": "checkbox",
           "name": "qst_specialization_electives",
           "title": "QST specialization electives",
-          "description": "Please select at least {rule_qst_min_credits} credits of these Quantum Science and Technology electives.",
+          "description": "Select at least {rule_qst_min_credits} credits here. These credits count toward the {rule_qst_specialization_min_credits}-credit combined specialization requirement. On the next page, add eligible IAM or other approved specialization electives as needed.",
           "visibleIf": "{program_track} = 'qst'",
           "clearIfInvisible": "onHidden",
           "isRequired": true,
@@ -293,13 +286,19 @@
     {
       "name": "specialization",
       "title": "Specialization electives",
-      "description": "Specialization electives together with core electives must add up to at least {required_core_specialization_credits} credits.",
+      "description": "Select eligible courses here before continuing to the free-elective space. The combined requirement is at least {required_core_specialization_credits} credits.",
       "elements": [
+        {
+          "type": "html",
+          "name": "qst_specialization_progress",
+          "visibleIf": "{program_track} = 'qst'",
+          "html": "<p>QST specialization electives: {counted_qst_specialization} of at least {rule_qst_min_credits} credits. Combined specialization electives: {counted_specialization} of at least {rule_qst_specialization_min_credits} credits.</p><p>Additional specialization credits needed: {remaining_specialization}. The QST-specific minimum still applies.</p>"
+        },
         {
           "type": "tagbox",
           "name": "specialization_electives",
           "title": "IAM specialization electives",
-          "description": "Select any IAM specialization electives included in your program.",
+          "description": "Select the IAM specialization electives in your program. These count toward the combined requirement shown above.",
           "choices": [
             {
               "value": "2ima10",
@@ -488,7 +487,7 @@
           "type": "panel",
           "name": "internship_panel",
           "title": "Internship",
-          "description": "An internship is optional and contributes 15 credits to the specialization total. For an external internship, the graduation project must be executed internally. For an internal internship, you cannot graduate with the same supervisor.",
+          "description": "An internship is optional and contributes 15 credits to the specialization total. Students who complete an external internship may not conduct their graduation project externally, and students who complete both their internship and graduation project at TU/e must have different supervisors for each.",
           "elements": [
             {
               "type": "boolean",
@@ -620,7 +619,7 @@
           "type": "panel",
           "name": "homologation_panel",
           "title": "Homologation courses",
-          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see assigned homologation courses. It is also possible to pick a maximum of three bachelor courses yourself to compensate deficiencies, if you think it is necessary.",
+          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see which homologation courses have been assigned to you.",
           "elements": [
             {
               "type": "boolean",
@@ -636,45 +635,47 @@
               "description": "Add courses up to a maximum of {rule_homologation_max_credits} credits.",
               "isRequired": true,
               "requiredIf": "{homologation} = true",
+              "clearIfInvisible": "onHidden",
               "columns": [
                 {
                   "name": "code",
                   "title": "Course code",
+                  "placeholder": "Enter course code",
+                  "cellType": "text",
                   "isRequired": true,
-                  "width": "8em",
-                  "cellType": "text"
+                  "width": "8em"
                 },
                 {
                   "name": "title",
-                  "title": "Course title",
-                  "isRequired": true,
-                  "cellType": "text"
+                  "title": "Course name",
+                  "placeholder": "Enter course name",
+                  "cellType": "text",
+                  "isRequired": true
                 },
                 {
                   "name": "credits",
                   "title": "ECTS",
-                  "isRequired": true,
-                  "width": "6em",
+                  "placeholder": "Enter ECTS",
                   "cellType": "text",
                   "inputType": "number",
-                  "min": 0.1,
-                  "step": 0.1,
+                  "isRequired": true,
+                  "width": "6em",
                   "totalType": "sum",
                   "totalDisplayStyle": "decimal",
                   "validators": [
                     {
-                      "type": "numeric",
-                      "text": "Enter a positive credit value.",
-                      "minValue": 0.1
+                      "type": "expression",
+                      "expression": "{row.credits} > 0",
+                      "text": "Enter a positive credit value."
                     }
                   ]
                 }
               ],
               "rowCount": 0,
+              "minRowCount": 1,
               "confirmDelete": true,
               "addRowText": "Add homologation course",
-              "confirmDeleteText": "Remove this homologation course?",
-              "minRowCount": 1
+              "confirmDeleteText": "Remove this homologation course?"
             },
             {
               "type": "boolean",
@@ -821,18 +822,13 @@
       "includeIntoResult": true
     },
     {
-      "name": "professional_portfolio_credits",
-      "expression": "5",
-      "includeIntoResult": true
-    },
-    {
       "name": "final_project_credits",
-      "expression": "30",
+      "expression": "count({graduation_project_display}) * 30",
       "includeIntoResult": true
     },
     {
       "name": "mandatory_credits",
-      "expression": "{professional_portfolio_credits} + {toolkit_of_computation_credits} + {final_project_credits} + iif({program_track} = 'qst', 20, 0)",
+      "expression": "count({mandatory_components_display}) * 5 + iif({program_track} = 'qst', count({qst_mandatory_components_display}) * 5, 0)",
       "includeIntoResult": true
     },
     {
@@ -907,12 +903,7 @@
     },
     {
       "name": "total_programme_credits",
-      "expression": "{mandatory_credits} + {core_and_specialization_credits} + {free_elective_space_credits}",
-      "includeIntoResult": true
-    },
-    {
-      "name": "toolkit_of_computation_credits",
-      "expression": "5",
+      "expression": "{mandatory_credits} + {final_project_credits} + {core_and_specialization_credits} + {free_elective_space_credits}",
       "includeIntoResult": true
     },
     {
@@ -939,6 +930,10 @@
       "name": "qst_specialization_credits",
       "expression": "iif({program_track} = 'qst', count({qst_specialization_electives}) * 5 + iif({qst_specialization_electives} contains '2mmc30', 3, 0), 0)",
       "includeIntoResult": true
+    },
+    {
+      "name": "mandatory_courses_title",
+      "expression": "iif({program_track} = 'qst', 'Common mandatory courses', 'Mandatory courses')"
     }
   ]
 }

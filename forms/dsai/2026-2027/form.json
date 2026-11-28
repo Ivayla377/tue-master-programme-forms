@@ -208,7 +208,7 @@
           "type": "panel",
           "name": "core_panel",
           "title": "Mandatory courses",
-          "description": "The mandatory courses of the DS&AI program consist of 5 core courses and a mandatory choice of one out of three core electives. (All these courses are 5 credits.)",
+          "description": "The mandatory courses of the DS&AI program consist of 5 core courses and a mandatory choice of one out of three core electives.",
           "elements": [
             {
               "type": "checkbox",
@@ -275,7 +275,7 @@
           "type": "panel",
           "name": "specialization_panel",
           "title": "Specialization electives",
-          "description": "As part of your program, you must choose at least six specialization electives. (All these courses are 5 credits.) These are grouped per trajectory. You must have two major trajectories from which you choose at least two courses and also choose two courses from one or more further trajectories (minors). Courses marked ★ Project course satisfy the project course requirement.",
+          "description": "As part of your program, you must choose at least six specialization electives. (All these courses are 5 credits.) These are grouped per trajectory. You must have two major trajectories from which you choose two courses and also choose two courses from one or more further trajectories (minors). Courses marked ★ Project course satisfy the project course requirement.",
           "isRequired": true,
           "elements": [
             {
@@ -582,7 +582,7 @@
           "type": "panel",
           "name": "homologation_panel",
           "title": "Homologation courses",
-          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see assigned homologation courses. It is also possible to pick a maximum of three bachelor courses yourself to compensate deficiencies, if you think it is necessary.",
+          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see which homologation courses have been assigned to you.",
           "elements": [
             {
               "type": "boolean",
@@ -591,48 +591,40 @@
               "isRequired": true
             },
             {
-              "type": "matrixdynamic",
+              "type": "tagbox",
               "name": "homologation_courses",
               "visibleIf": "{homologation} = true",
               "title": "Included homologation courses",
-              "description": "Add courses up to a maximum of {rule_homologation_max_credits} credits.",
+              "description": "Add up to three courses.",
+              "placeholder": "Search placeholder courses",
+              "searchEnabled": true,
               "isRequired": true,
               "requiredIf": "{homologation} = true",
               "clearIfInvisible": "onHidden",
-              "cellType": "text",
-              "rowCount": 0,
-              "minRowCount": 1,
-              "addRowText": "Add homologation course",
-              "confirmDelete": true,
-              "confirmDeleteText": "Are you sure you want to delete this homologation course?",
-              "columns": [
+              "choices": [
                 {
-                  "name": "code",
-                  "title": "Course code",
-                  "isRequired": true,
-                  "width": "6em"
+                  "value": "demo-h01",
+                  "text": "DEMO-H01 Fictional Example Foundations (2.5 ECTS)"
                 },
                 {
-                  "name": "title",
-                  "title": "Course title",
-                  "isRequired": true
+                  "value": "demo-h02",
+                  "text": "DEMO-H02 Fictional Example Methods (3 ECTS)"
                 },
                 {
-                  "name": "credits",
-                  "title": "ECTS",
-                  "cellType": "text",
-                  "inputType": "number",
-                  "isRequired": true,
-                  "width": "4em",
-                  "totalType": "sum",
-                  "totalDisplayStyle": "decimal",
-                  "validators": [
-                    {
-                      "type": "expression",
-                      "expression": "{row.credits} > 0",
-                      "text": "Enter a positive credit value."
-                    }
-                  ]
+                  "value": "demo-h03",
+                  "text": "DEMO-H03 Fictional Example Workshop (4 ECTS)"
+                },
+                {
+                  "value": "demo-h04",
+                  "text": "DEMO-H04 Fictional Example Models (5 ECTS)"
+                },
+                {
+                  "value": "demo-h05",
+                  "text": "DEMO-H05 Fictional Example Laboratory (6 ECTS)"
+                },
+                {
+                  "value": "demo-h06",
+                  "text": "DEMO-H06 Fictional Example Project (7.5 ECTS)"
                 }
               ]
             },
@@ -660,7 +652,7 @@
           "type": "panel",
           "name": "internship_panel",
           "title": "Internship",
-          "description": "An internship is optional and contributes 15 credits to the free-elective total. For an external internship, the graduation project must be executed internally. For an internal internship, you cannot graduate with the same supervisor.",
+          "description": "An internship is optional and contributes 15 credits to the free-elective total. Students who complete an external internship may not conduct their graduation project externally, and students who complete both their internship and graduation project at TU/e must have different supervisors for each.",
           "elements": [
             {
               "type": "boolean",
@@ -1058,7 +1050,7 @@
     },
     {
       "name": "credits_homologation",
-      "expression": "iif({homologation} = true, sumInArray({homologation_courses}, 'credits', {code} notempty and {title} notempty and {credits} > 0), 0)",
+      "expression": "iif({homologation} = true, sumSelectedCourseCredits(propertyValue('homologation_courses', 'choices'), {homologation_courses}), 0)",
       "includeIntoResult": true
     },
     {

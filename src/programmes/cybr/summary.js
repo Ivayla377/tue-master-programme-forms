@@ -16,8 +16,11 @@ import {
   hasText,
   numericCredits,
   parseCreditValue,
+  renderCreditSubtotalTable,
   renderDetailsTable,
   renderEctsPanel as renderSharedEctsPanel,
+  renderHomologationTable,
+  selfChosenHomologationLabels,
   renderNotes,
   renderReportTable,
   renderValidationList,
@@ -46,9 +49,28 @@ const SUMMARY_SUBTOTAL_ROWS = [
   ["total", "Overall program total"],
 ];
 
+const CREDIT_SUBTOTALS = [
+  ["mandatory", "Mandatory components", [
+    ["mandatoryFixed", "Fixed mandatory courses"],
+    ["graduation", "Graduation courses"],
+  ]],
+  ["cybrElectives", "Cybersecurity electives"],
+  ["mcsElectivesRequired", "IAM/CSE courses", [
+    ["mcsAllocatedWithoutInternship", "IAM/CSE electives"],
+    ["internshipAllocated", "Internship"],
+  ]],
+  ["freeElectiveSpace", "Free-elective space", [
+    ["cybrElectivesExcess", "Additional Cybersecurity electives"],
+    ["mcsElectivesExcess", "Additional IAM/CSE electives"],
+    ["manualFreeElectives", "Other free electives"],
+    ["homologation", "Homologation"],
+  ]],
+];
+
 const SIDEBAR_ALWAYS_VISIBLE = new Set([
   "Cybersecurity electives",
   "M&CS electives",
+  "IAM/CSE courses",
   "Free-elective space",
   "Total credits",
 ]);
@@ -61,12 +83,15 @@ const SIDEBAR_EXCEPTION_LABELS = new Set([
   "Cybersecurity elective eligibility",
   "M&CS-elective eligibility",
   "Other M&CS courses",
+  "IAM/CSE course eligibility",
+  "Other IAM/CSE courses",
   "Manual course rows",
   "Double counting",
 ]);
 
 export function renderCybrEctsPanel(report) {
-  const validations = selectCybrSidebarValidations(report.validations);
+  const hierarchical = report.separateMcsAllocation === true;
+  const validations = selectCybrSidebarValidations(report.validations, hierarchical);
   return renderSharedEctsPanel(
     {
       ...report,
@@ -75,14 +100,15 @@ export function renderCybrEctsPanel(report) {
         (validation) => validation.status === "warning",
       ),
     },
-    PANEL_SUBTOTAL_ROWS,
+    hierarchical ? CREDIT_SUBTOTALS : PANEL_SUBTOTAL_ROWS,
+    { hierarchical },
   );
 }
 
-export function selectCybrSidebarValidations(validations) {
+export function selectCybrSidebarValidations(validations, hierarchical = false) {
   return asArray(validations).filter((validation) => {
     const label = String(asRecord(validation).label ?? "");
-    if (SIDEBAR_ALWAYS_VISIBLE.has(label)) return true;
+    if (SIDEBAR_ALWAYS_VISIBLE.has(label) || (hierarchical && label === "Mandatory components")) return true;
     if (!SIDEBAR_EXCEPTION_LABELS.has(label)) return false;
     return validationStatus(validation) !== "success";
   });
@@ -90,6 +116,9 @@ export function selectCybrSidebarValidations(validations) {
 
 export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
   const safeReport = normalizeReport(report);
+  const hierarchical = safeReport.separateMcsAllocation === true;
+  const homologationLabels = hierarchical ? selfChosenHomologationLabels(choiceLookup) : null;
+  const credits = safeReport.subtotals;
   const safeData = asRecord(data);
   const selected = safeReport.selected;
   const personalInfo = asRecord(safeData.personal_info);
@@ -108,15 +137,22 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
     ...selected.mcsElectiveCourses.map((course) =>
       typedCourseRow("IAM/CSE course", course),
     ),
-    ...manualRows("Other M&CS course", selected.mcsRows),
+    ...manualRows(hierarchical ? "Other IAM/CSE course" : "Other M&CS course", selected.mcsRows),
     ...selected.invalidMcsCourses.map((course) =>
       typedCourseRow("Not counted", course, "summary-row--not-counted"),
     ),
   ];
   const freeRows = [
     ...manualRows("Free elective", selected.freeElectiveRows),
-    ...manualRows("Homologation", selected.homologationRows),
+    ...(hierarchical ? [] : manualRows("Homologation", selected.homologationRows)),
   ];
+  const internshipDetails = `
+    ${renderDetailsTable([
+      ["Included", yesNo(coalesce(internship.selected, safeData.internship))],
+      ...(internshipSelected ? [["Supervisor", coalesce(internship.supervisor, safeData.internship_supervisor)]] : []),
+    ])}
+    ${internshipSelected && internship.course ? renderCourseTable([internship.course], "") : ""}
+  `;
 
   return `
     <article class="summary-report summary-report--cybr">
@@ -152,7 +188,7 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
 
       <section class="summary-section summary-section--allow-break">
         <h3>Graduation courses</h3>
-        <p class="summary-footnote">The applicable course code depends on whether the graduation project is carried out through M&amp;CS or Electrical Engineering.</p>
+        ${hierarchical ? "" : '<p class="summary-footnote">The applicable course code depends on whether the graduation project is carried out through M&amp;CS or Electrical Engineering.</p>'}
         ${renderCourseTable(
           graduation.courses,
           "No fixed graduation courses were reported.",
@@ -161,28 +197,33 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
 
       <section class="summary-section summary-section--allow-break">
         <h3>Cybersecurity electives</h3>
+        ${hierarchical ? renderAllocationNote(credits.cybrElectives, credits.cybrElectivesExcess, "Cybersecurity electives") : ""}
         ${renderCourseTable(
-          selected.requiredCybrElectiveCourses,
+          hierarchical
+            ? [...selected.requiredCybrElectiveCourses, ...selected.invalidCybrCourses]
+            : selected.requiredCybrElectiveCourses,
           "No Cybersecurity electives selected.",
         )}
       </section>
 
-      <section class="summary-section summary-section--allow-break">
+      ${hierarchical ? "" : `<section class="summary-section summary-section--allow-break">
         <h3>Additional Cybersecurity electives in free-elective space</h3>
         ${renderCourseTable(
           selected.excessCybrElectiveCourses,
           "No additional Cybersecurity electives selected.",
         )}
-      </section>
+      </section>`}
 
       <section class="summary-section summary-section--allow-break">
-        <h3>Mathematics &amp; Computer Science electives</h3>
+        <h3>${hierarchical ? "IAM/CSE courses" : "Mathematics &amp; Computer Science electives"}</h3>
+        ${hierarchical ? renderAllocationNote(credits.mcsElectivesRequired, credits.mcsElectivesExcess, "IAM/CSE courses") : ""}
         ${renderReportTable(
           ["Type", "Course code", "Course title", "Credits"],
           mcsRows,
-          "No M&CS courses selected.",
+          hierarchical ? "No listed or manually entered IAM/CSE courses." : "No M&CS courses selected.",
           "summary-table--course-data summary-table--completion",
         )}
+        ${hierarchical ? `<h4>Internship</h4>${internshipDetails}` : ""}
       </section>
 
       <section class="summary-section summary-section--allow-break">
@@ -190,37 +231,22 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
         ${renderDetailsTable([
           ["Homologation included", yesNo(safeData.homologation)],
           ...(booleanValue(safeData.homologation) === true
-            ? [["Self-chosen homologation included", yesNo(safeData.self_chosen_homologation)]]
+            ? [[homologationLabels?.choice ?? "Self-chosen homologation included", yesNo(safeData.self_chosen_homologation)]]
             : []),
         ])}
         ${renderReportTable(
           ["Type", "Course code", "Course title", "Credits"],
           freeRows,
-          "No free electives or homologation courses entered.",
+          hierarchical ? "No other free electives entered." : "No free electives or homologation courses entered.",
           "summary-table--course-data summary-table--completion",
         )}
+        ${hierarchical ? renderHomologationTable(selected.homologationRows) : ""}
       </section>
 
-      <section class="summary-section">
+      ${hierarchical ? "" : `<section class="summary-section">
         <h3>Internship</h3>
-        ${renderDetailsTable([
-          ["Included", yesNo(coalesce(internship.selected, safeData.internship))],
-          ...(internshipSelected
-            ? [
-                [
-                  "Supervisor",
-                  coalesce(
-                    internship.supervisor,
-                    safeData.internship_supervisor,
-                  ),
-                ],
-              ]
-            : []),
-        ])}
-        ${internshipSelected && internship.course
-          ? renderCourseTable([internship.course], "")
-          : ""}
-      </section>
+        ${internshipDetails}
+      </section>`}
 
       <section class="summary-section">
         <h3>External university courses</h3>
@@ -262,7 +288,7 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
               : undefined,
           ],
           [
-            "Motivation for self-chosen homologation courses",
+            homologationLabels?.motivation ?? "Motivation for self-chosen homologation courses",
             booleanValue(safeData.self_chosen_homologation) === true
               ? safeData.homologation_motivation
               : undefined,
@@ -276,13 +302,15 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
 
       <section class="summary-section">
         <h3>Credits subtotals</h3>
-        ${renderSubtotalsTable(safeReport)}
+        ${hierarchical
+          ? renderCreditSubtotalTable(credits, CREDIT_SUBTOTALS)
+          : renderCreditSubtotalTable(credits, SUMMARY_SUBTOTAL_ROWS, { hierarchical: false })}
       </section>
 
       <section class="summary-section summary-section--allow-break">
         <h3>Validation results</h3>
         ${renderValidationList(
-          compactCybrSummaryValidations(safeReport.validations),
+          compactCybrSummaryValidations(safeReport.validations, hierarchical),
           "No validation results were reported.",
         )}
       </section>
@@ -301,15 +329,11 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
   `;
 }
 
-export function compactCybrSummaryValidations(validations) {
+export function compactCybrSummaryValidations(validations, hierarchical = false) {
   return asArray(validations).filter((validation) => {
     if (validationStatus(validation) !== "success") return true;
-    return [
-      "Cybersecurity electives",
-      "M&CS electives",
-      "Free-elective space",
-      "Total credits",
-    ].includes(String(asRecord(validation).label ?? ""));
+    const label = String(asRecord(validation).label ?? "");
+    return SIDEBAR_ALWAYS_VISIBLE.has(label) || (hierarchical && label === "Mandatory components");
   });
 }
 
@@ -334,7 +358,7 @@ function normalizeReport(report) {
       ),
     },
     subtotals: Object.fromEntries(
-      SUMMARY_SUBTOTAL_ROWS.map(([key]) => [
+      [...Object.keys(sourceSubtotals), ...SUMMARY_SUBTOTAL_ROWS.map(([key]) => key)].map(key => [
         key,
         numericCredits(sourceSubtotals[key]),
       ]),
@@ -362,25 +386,9 @@ function normalizeReport(report) {
   };
 }
 
-function renderSubtotalsTable(report) {
-  return `
-    <table class="summary-table summary-table--subtotals">
-      <tbody>
-        ${SUMMARY_SUBTOTAL_ROWS.map(
-          ([key, label]) => `
-            <tr${[
-              "total",
-            ].includes(key)
-              ? ' class="summary-row--group"'
-              : ""}>
-              <th scope="row">${escapeHtml(label)}</th>
-              <td>${escapeHtml(formatCredits(report.subtotals[key]))}</td>
-            </tr>
-          `,
-        ).join("")}
-      </tbody>
-    </table>
-  `;
+function renderAllocationNote(allocated, excess, category) {
+  if (!(excess > 0)) return "";
+  return `<p class="summary-inline-detail">${escapeHtml(formatCredits(allocated))} count towards ${escapeHtml(category)}. The additional ${escapeHtml(formatCredits(excess))} count towards the free-elective space.</p>`;
 }
 
 function renderCourseTable(
@@ -390,7 +398,10 @@ function renderCourseTable(
 ) {
   return renderReportTable(
     ["Course code", "Course title", "Credits"],
-    asArray(courses).map((course) => courseRow(course)),
+    asArray(courses).map(course => courseRow(
+      course,
+      course.counted === false ? "summary-row--not-counted" : "",
+    )),
     emptyText,
     `summary-table--course-data ${modifier}`,
   );
@@ -444,6 +455,9 @@ function manualCredits(row) {
   const rawValue = coalesceNonBlank(item.rawCredits, item.credits);
   if (rawValue === undefined) return "Not entered";
   const parsed = parseCreditValue(rawValue);
+  if (item.validCredits === false) {
+    return parsed === null ? "Not counted" : `${formatCredits(parsed)} (not counted)`;
+  }
   return parsed === null ? displayText(rawValue) : formatCredits(parsed);
 }
 
@@ -483,6 +497,7 @@ function courseTitle(course, fallback = "Course title not available") {
 function courseCredits(course) {
   const item = asRecord(course);
   if (item.duplicate) return "Not counted (duplicate)";
+  if (item.counted === false) return "Not counted";
   const value = coalesceNonBlank(item.credits, item.rawCredits);
   if (value === undefined) return "Not reported";
   const parsed = parseCreditValue(value);

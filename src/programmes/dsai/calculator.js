@@ -8,6 +8,7 @@ import {
 } from "../../shared/course-catalog.js";
 import {
   claimCourse,
+  claimListedCourses,
   claimManualCourseRows,
   createCourseClaims,
   finalizeCourseClaims,
@@ -65,8 +66,6 @@ export function calculateEcts(
 
   const seminar = buildSeminar(context);
 
-  const homologation = buildHomologation(context);
-
   const internship = buildInternship(context);
 
   const graduation = buildGraduation(context);
@@ -87,10 +86,7 @@ export function calculateEcts(
   for (const trajectory of specialization.trajectories) {
     claim(trajectory.courses, trajectory.label);
   }
-  claim(homologation.courses, "Homologation");
-  homologation.rows = claimManualCourseRows(
-    homologation.rows, "Homologation", claimed, duplicates,
-  );
+  const homologation = buildHomologation(context, claimed, duplicates);
   freeElectives.rows = claimManualCourseRows(
     freeElectives.rows, "Free electives", claimed, duplicates,
   );
@@ -126,7 +122,8 @@ export function calculateEcts(
       minorCredits: sumCourses(classification.minorTrajectories),
     });
   }
-  const subtotal = (name, fallback) => duplicates.length > 0
+  if (homologation.isPredefined) freeElectives.credits = sumCountedRows(freeElectives.rows);
+  const subtotal = (name, fallback) => duplicates.length > 0 || homologation.isPredefined
     ? fallback : readNumericValue(data, name, fallback);
   const freeSpaceFallback =
     freeElectives.credits + homologation.credits + internship.credits;
@@ -165,6 +162,9 @@ export function calculateEcts(
     freeRowsCredits: freeElectives.credits,
     freeSpaceTotal,
     homologationCredits: homologation.credits,
+    invalidHomologationCourses: homologation.invalidCourses,
+    missingHomologationSelection: homologation.isPredefined
+      && isTrue(data.homologation) && homologation.courses.length === 0,
     invalidHomologationRows: homologation.rows.filter((row) => !row.validCredits),
     internshipCredits: internship.credits,
     graduationCredits: graduation.credits,
@@ -175,6 +175,12 @@ export function calculateEcts(
 
   return {
     rules,
+    ...(homologation.isPredefined ? { surveyCreditInputs: {
+      credits_homologation: homologation.credits,
+      credits_free_rows: freeElectives.credits,
+      credits_free_space: freeSpaceTotal,
+      credits_total: totalCredits,
+    } } : {}),
     manualCourseTables: {
       free_electives: freeElectives.rows,
       ...(homologation.isManual ? { homologation_courses: homologation.rows } : {}),
@@ -297,19 +303,41 @@ function buildSeminar({ data, readCourse }) {
   };
 }
 
-function buildHomologation({ data, readCourse, choiceLookup }) {
+function buildHomologation({ data, readCourse, choiceLookup, rules }, claimed, duplicates) {
   const included = isTrue(data.homologation);
-  const isManual = choiceLookup.getQuestion(QUESTION_NAMES.homologation)?.type === "matrixdynamic";
+  const questionName = QUESTION_NAMES.homologation;
+  const question = choiceLookup.getQuestion(questionName);
+  const isPredefined = question?.type === "tagbox" && rules.homologationMaximumCredits !== undefined;
+  if (isPredefined) {
+    const { courses, duplicateCourses, invalidCourses } = claimListedCourses({
+      values: included ? data[questionName] : [],
+      questionName,
+      component: "Homologation",
+      choiceLookup,
+      claimed,
+      duplicates,
+      invalidReason: "Not on the homologation course list.",
+    });
+    return {
+      courses: [...courses, ...duplicateCourses, ...invalidCourses],
+      rows: [],
+      invalidCourses,
+      isPredefined,
+      credits: sumCourses(courses),
+    };
+  }
+  const isManual = question?.type === "matrixdynamic";
   const rows = included && isManual
-    ? normalizeManualCourseRows(data[QUESTION_NAMES.homologation])
+    ? normalizeManualCourseRows(data[questionName])
     : [];
   const courses = included && !isManual
-    ? selectedValues(data[QUESTION_NAMES.homologation])
-        .map(readCourse(QUESTION_NAMES.homologation))
+    ? selectedValues(data[questionName]).map(readCourse(questionName))
     : [];
+  for (const course of courses) claimCourse(course, "Homologation", claimed, duplicates);
   return {
     courses,
-    rows,
+    rows: claimManualCourseRows(rows, "Homologation", claimed, duplicates),
+    invalidCourses: [],
     isManual,
     credits: readNumericValue(
       data,

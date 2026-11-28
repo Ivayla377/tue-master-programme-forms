@@ -19,6 +19,7 @@ export const IAM_QUESTION_NAMES = Object.freeze({
   listedFree: "listed_free_electives",
   internship: "internship_course_display",
   qstMandatory: "qst_mandatory_components_display",
+  graduation: "graduation_project_display",
   qstSpecialization: "qst_specialization_electives",
 });
 
@@ -54,6 +55,7 @@ export function buildIamFormConfig(surveyJson, lookup) {
     lookup,
     IAM_QUESTION_NAMES.mandatory,
   ));
+  const graduationQuestion = lookup.getQuestion(IAM_QUESTION_NAMES.graduation);
 
   return Object.freeze({
     ruleFields,
@@ -64,12 +66,14 @@ export function buildIamFormConfig(surveyJson, lookup) {
     )),
     courseCatalog: Object.freeze(buildCourseCatalog(lookup)),
     mandatoryCodes,
+    hasSeparateGraduation: Boolean(graduationQuestion),
     trackChoices: Object.freeze(lookup.getChoices("program_track")),
     qstMandatoryCodes: Object.freeze(defaultCourseCodes(lookup, IAM_QUESTION_NAMES.qstMandatory)),
     qstElectiveCodes: Object.freeze(lookup.getCodes(IAM_QUESTION_NAMES.qstSpecialization)),
-    // The form lists the portfolio first and the final project last.
+    // The archived form lists the portfolio first and the final project last.
     professionalPortfolioCode: mandatoryCodes[0] ?? "",
-    finalProjectCode: mandatoryCodes.at(-1) ?? "",
+    finalProjectCode: graduationQuestion ? defaultCourseCodes(lookup, IAM_QUESTION_NAMES.graduation)[0] ?? ""
+      : mandatoryCodes.at(-1) ?? "",
     coreElectiveCodes: Object.freeze(lookup.getCodes(IAM_QUESTION_NAMES.core)),
     specializationElectiveCodes: Object.freeze(
       // Choices with a visibility condition are available only in the QST track.
@@ -98,7 +102,7 @@ export function resolveIamRules(data, config = DEFAULT_IAM_CONFIG) {
 }
 
 export function isIamQstTrack(data, config) {
-  return data.program_track === "qst" && config.qstMandatoryCodes.length > 0;
+  return data.program_track === "qst" && config.trackChoices.some(choice => choice.value === "qst");
 }
 
 function buildCourseCatalog(lookup) {

@@ -171,17 +171,22 @@ export function resolveEsRoute(data, config = DEFAULT_ES_CONFIG) {
     ?? config.routes[0];
 }
 
-export function esSectionLabels(route) {
-  return route?.usesStreams === false ? {
-    mandatory: "Edge Intelligence mandatory courses",
-    electives: "Specialization electives",
-    additionalElective: "Additional specialization elective",
-    excessElectives: "Additional specialization electives in free space",
-  } : {
-    mandatory: "Common mandatory courses",
-    electives: "Stream electives",
-    additionalElective: "Additional stream elective",
-    excessElectives: "Additional stream electives in free space",
+export function esSectionLabels(route, academicYear) {
+  const edge = route?.usesStreams === false;
+  const current = academicYear === "2026-2027";
+  const specialization = edge || current;
+  const electiveKind = specialization ? "specialization" : "stream";
+  const title = specialization ? "Specialization" : "Stream";
+  return {
+    mandatory: edge ? "Edge Intelligence mandatory courses" : "Common mandatory courses",
+    electiveKind,
+    electives: `${title} electives`,
+    selection: `${title} selection`,
+    specializationMandatory: `${title} mandatory courses`,
+    eligibility: `${title}-elective eligibility`,
+    staleSelections: `Stale ${electiveKind} selections`,
+    additionalElective: `Additional ${electiveKind} elective`,
+    excessElectives: `Additional ${electiveKind} electives${current ? "" : " in free space"}`,
   };
 }
 

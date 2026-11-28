@@ -66,13 +66,13 @@
         {
           "type": "radiogroup",
           "name": "program_track",
-          "title": "Which Embedded Systems study track are you following?",
+          "title": "Which Embedded Systems program or track are you following?",
           "isRequired": true,
           "defaultValue": "standard",
           "choices": [
             {
               "value": "standard",
-              "text": "Standard Embedded Systems program"
+              "text": "Main ES program"
             },
             {
               "value": "edge_intelligence",
@@ -345,12 +345,12 @@
     },
     {
       "name": "stream_courses",
-      "title": "Stream and specialization courses",
+      "title": "Specialization courses",
       "elements": [
         {
           "type": "radiogroup",
           "name": "stream",
-          "title": "Choose an Embedded Systems stream",
+          "title": "Choose an Embedded Systems specialization",
           "isRequired": true,
           "choices": [
             {
@@ -382,7 +382,7 @@
             {
               "type": "checkbox",
               "name": "systems_on_chip_mandatory_display",
-              "title": "Mandatory courses · 15 ECTS",
+              "title": "Specialization mandatory courses · 15 ECTS",
               "readOnly": true,
               "defaultValue": [
                 "2imf25",
@@ -407,7 +407,7 @@
             {
               "type": "tagbox",
               "name": "stream_electives_systems_on_chip",
-              "title": "Choose at least three stream electives · 15 credits required",
+              "title": "Choose at least three specialization electives · 15 credits required",
               "description": "2IMNT1 requires secondary enrollment at the University of Twente. Seminar courses can be taken from Q4.",
               "isRequired": true,
               "requiredIf": "{stream} = 'systems_on_chip'",
@@ -463,7 +463,7 @@
               "type": "html",
               "name": "stream_electives_systems_on_chip_excess_notice",
               "visibleIf": "{credits_stream_electives_excess} > 0",
-              "html": "<p class='elective-allocation-note'>The required three courses are filled. Additional selected courses count towards your free-elective space. Edit the choices above to change them.</p>"
+              "html": "<p class='elective-allocation-note'>The required {active_elective_target} credits are filled. The additional {credits_stream_electives_excess} credits count towards the free-elective space.</p>"
             }
           ]
         },
@@ -476,7 +476,7 @@
             {
               "type": "checkbox",
               "name": "embedded_software_mandatory_display",
-              "title": "Mandatory courses · 15 ECTS",
+              "title": "Specialization mandatory courses · 15 ECTS",
               "readOnly": true,
               "defaultValue": [
                 "2imf25",
@@ -501,7 +501,7 @@
             {
               "type": "tagbox",
               "name": "stream_electives_embedded_software",
-              "title": "Choose at least three stream electives · 15 credits required",
+              "title": "Choose at least three specialization electives · 15 credits required",
               "description": "Seminar courses can be taken from Q4.",
               "isRequired": true,
               "requiredIf": "{stream} = 'embedded_software'",
@@ -577,7 +577,7 @@
               "type": "html",
               "name": "stream_electives_embedded_software_excess_notice",
               "visibleIf": "{credits_stream_electives_excess} > 0",
-              "html": "<p class='elective-allocation-note'>The required three courses are filled. Additional selected courses count towards your free-elective space. Edit the choices above to change them.</p>"
+              "html": "<p class='elective-allocation-note'>The required {active_elective_target} credits are filled. The additional {credits_stream_electives_excess} credits count towards the free-elective space.</p>"
             }
           ]
         },
@@ -590,7 +590,7 @@
             {
               "type": "checkbox",
               "name": "embedded_networking_mandatory_display",
-              "title": "Mandatory courses · 15 ECTS",
+              "title": "Specialization mandatory courses · 15 ECTS",
               "readOnly": true,
               "defaultValue": [
                 "2imn10",
@@ -615,7 +615,7 @@
             {
               "type": "tagbox",
               "name": "stream_electives_embedded_networking",
-              "title": "Choose at least three stream electives · 15 credits required",
+              "title": "Choose at least three specialization electives · 15 credits required",
               "description": "Seminar courses can be taken from Q4.",
               "isRequired": true,
               "requiredIf": "{stream} = 'embedded_networking'",
@@ -679,7 +679,7 @@
               "type": "html",
               "name": "stream_electives_embedded_networking_excess_notice",
               "visibleIf": "{credits_stream_electives_excess} > 0",
-              "html": "<p class='elective-allocation-note'>The required three courses are filled. Additional selected courses count towards your free-elective space. Edit the choices above to change them.</p>"
+              "html": "<p class='elective-allocation-note'>The required {active_elective_target} credits are filled. The additional {credits_stream_electives_excess} credits count towards the free-elective space.</p>"
             }
           ]
         },
@@ -692,7 +692,7 @@
             {
               "type": "checkbox",
               "name": "cyber_physical_systems_mandatory_display",
-              "title": "Mandatory courses · 15 ECTS",
+              "title": "Specialization mandatory courses · 15 ECTS",
               "readOnly": true,
               "defaultValue": [
                 "2imn15",
@@ -717,7 +717,7 @@
             {
               "type": "tagbox",
               "name": "stream_electives_cyber_physical_systems",
-              "title": "Choose at least three stream electives · 15 credits required",
+              "title": "Choose at least three specialization electives · 15 credits required",
               "isRequired": true,
               "requiredIf": "{stream} = 'cyber_physical_systems'",
               "minSelectedChoices": 3,
@@ -784,7 +784,7 @@
               "type": "html",
               "name": "stream_electives_cyber_physical_systems_excess_notice",
               "visibleIf": "{credits_stream_electives_excess} > 0",
-              "html": "<p class='elective-allocation-note'>The required three courses are filled. Additional selected courses count towards your free-elective space. Edit the choices above to change them.</p>"
+              "html": "<p class='elective-allocation-note'>The required {active_elective_target} credits are filled. The additional {credits_stream_electives_excess} credits count towards the free-elective space.</p>"
             }
           ]
         },
@@ -868,7 +868,7 @@
               "type": "html",
               "name": "edge_specialization_excess_notice",
               "visibleIf": "{credits_stream_electives_excess} > 0",
-              "html": "<p class='elective-allocation-note'>{credits_stream_electives_excess} credits of additional specialization electives count towards free-elective space.</p>"
+              "html": "<p class='elective-allocation-note'>The required {active_elective_target} credits are filled. The additional {credits_stream_electives_excess} credits count towards the free-elective space.</p>"
             }
           ]
         }
@@ -889,7 +889,7 @@
               "type": "html",
               "name": "stream_elective_excess_notice",
               "visibleIf": "{credits_stream_electives_excess} > 0",
-              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Electives above the required {active_elective_target} credits already count towards this free-elective space. To change them, return to the previous Stream and specialization courses page and edit your selection.</p>"
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional specialization electives contribute {credits_stream_electives_excess} credits to the free-elective space. To change them, return to the Specialization courses page and edit your selection.</p>"
             },
             {
               "type": "matrixdynamic",
@@ -946,7 +946,7 @@
           "type": "panel",
           "name": "homologation_panel",
           "title": "Homologation courses",
-          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see assigned homologation courses. It is also possible to pick a maximum of three bachelor courses yourself to compensate deficiencies, if you think it is necessary.",
+          "description": "Homologation courses are bachelor courses used to make up deficiencies in previous knowledge. Please check your admission letter to see which homologation courses have been assigned to you.",
           "elements": [
             {
               "type": "boolean",
@@ -962,27 +962,31 @@
               "description": "Add courses up to a maximum of {rule_homologation_max_credits} credits.",
               "isRequired": true,
               "requiredIf": "{homologation} = true",
+              "clearIfInvisible": "onHidden",
               "columns": [
                 {
                   "name": "code",
                   "title": "Course code",
+                  "placeholder": "Enter course code",
+                  "cellType": "text",
                   "isRequired": true,
-                  "width": "8em",
-                  "cellType": "text"
+                  "width": "8em"
                 },
                 {
                   "name": "title",
-                  "title": "Course title",
-                  "isRequired": true,
-                  "cellType": "text"
+                  "title": "Course name",
+                  "placeholder": "Enter course name",
+                  "cellType": "text",
+                  "isRequired": true
                 },
                 {
                   "name": "credits",
                   "title": "ECTS",
-                  "isRequired": true,
-                  "width": "6em",
+                  "placeholder": "Enter ECTS",
                   "cellType": "text",
                   "inputType": "number",
+                  "isRequired": true,
+                  "width": "6em",
                   "totalType": "sum",
                   "totalDisplayStyle": "decimal",
                   "validators": [
@@ -995,11 +999,10 @@
                 }
               ],
               "rowCount": 0,
+              "minRowCount": 1,
               "confirmDelete": true,
               "addRowText": "Add homologation course",
-              "confirmDeleteText": "Remove this homologation course?",
-              "minRowCount": 1,
-              "clearIfInvisible": "onHidden"
+              "confirmDeleteText": "Remove this homologation course?"
             },
             {
               "type": "boolean",
@@ -1026,7 +1029,7 @@
           "type": "panel",
           "name": "internship_panel",
           "title": "Internship",
-          "description": "An internship is optional and contributes 15 credits to the free-elective total. For an external internship, the graduation project must be executed internally. For an internal internship, you cannot graduate with the same supervisor.",
+          "description": "An internship is optional and contributes 15 credits to the free-elective total. Students who complete an external internship may not conduct their graduation project externally, and students who complete both their internship and graduation project at TU/e must have different supervisors for each.",
           "elements": [
             {
               "type": "boolean",
@@ -1154,7 +1157,7 @@
             {
               "type": "checkbox",
               "name": "legacy_stream_elective_metadata",
-              "title": "Legacy stream-elective course metadata",
+              "title": "Legacy specialization-elective course metadata",
               "visible": false,
               "readOnly": true,
               "choices": [
@@ -1175,7 +1178,7 @@
             {
               "type": "checkbox",
               "name": "seminar_course_metadata",
-              "title": "Stream-elective seminar metadata",
+              "title": "Specialization-elective seminar metadata",
               "visible": false,
               "readOnly": true,
               "choices": [
@@ -1268,7 +1271,7 @@
     },
     {
       "name": "active_elective_label",
-      "expression": "iif({program_track} = 'edge_intelligence', 'specialization electives', 'stream electives')",
+      "expression": "'specialization electives'",
       "includeIntoResult": true
     },
     {

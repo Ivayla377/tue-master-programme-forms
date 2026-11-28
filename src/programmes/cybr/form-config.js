@@ -45,6 +45,9 @@ export function buildCybrFormConfig(surveyJson, lookup) {
   ];
 
   return Object.freeze({
+    separateMcsAllocation: surveyJson.calculatedValues?.some(
+      ({ name }) => name === "mcs_elective_credits_required",
+    ) ?? false,
     hasVariableMcsCredits: new Set(lookup.getChoices(
       CYBR_QUESTION_NAMES.mcsElectives,
     ).map(({ credits }) => credits)).size > 1,

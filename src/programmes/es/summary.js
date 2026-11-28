@@ -17,8 +17,11 @@ import {
   hasText,
   numericCredits,
   parseCreditValue,
+  renderCreditSubtotalTable,
   renderDetailsTable,
   renderEctsPanel as renderSharedEctsPanel,
+  renderHomologationTable,
+  selfChosenHomologationLabels,
   renderNotes,
   renderReportTable,
   renderValidationList,
@@ -89,8 +92,30 @@ const STREAM_LABELS = Object.fromEntries(
   DEFAULT_ES_CONFIG.streams.map(({ value, label }) => [value, label]),
 );
 
-export function renderEsEctsPanel(report) {
+function creditSubtotalRows(report, academicYear, { showGraduationBreakdown = true } = {}) {
+  const labels = esSectionLabels(report.route, academicYear);
+  return [
+    ["commonMandatory", labels.mandatory],
+    ...(report.route?.usesStreams === false ? [] : [["streamMandatory", labels.specializationMandatory]]),
+    ["streamElectivesRequired", labels.electives],
+    ["freeElectiveSpace", "Free-elective space", [
+      ["streamElectivesExcess", labels.excessElectives],
+      ["freeElectiveRows", "Free electives"],
+      ["homologation", "Homologation"],
+      ["internship", "Internship"],
+    ]],
+    ["graduationPhase", "Graduation phase", showGraduationBreakdown ? [
+      ["preparationProject", "Preparation graduation project"],
+      ["graduationProject", "Graduation project"],
+      ["additionalGraduation", "Other graduation components"],
+    ] : []],
+  ];
+}
+
+export function renderEsEctsPanel(report, labels = {}) {
   const safeReport = normalizeReport(report);
+  const academicYear = labels.year ?? safeReport.academicYear;
+  const hierarchical = academicYear === "2026-2027";
   const validations = selectEsSidebarValidations(safeReport.validations);
   return renderSharedEctsPanel(
     {
@@ -98,13 +123,17 @@ export function renderEsEctsPanel(report) {
       validations,
       hasWarnings: validations.some((validation) => validationStatus(validation) === "warning"),
     },
-    visibleSubtotalRows(PANEL_SUBTOTAL_ROWS, safeReport),
+    hierarchical
+      ? creditSubtotalRows(safeReport, academicYear, { showGraduationBreakdown: false })
+      : visibleSubtotalRows(PANEL_SUBTOTAL_ROWS, safeReport),
+    { hierarchical },
   );
 }
 
 const SIDEBAR_ALWAYS_VISIBLE = new Set([
   "Study track",
   "Specialization electives",
+  "Specialization selection",
   "Stream selection",
   "Stream electives",
   "Free elective space",
@@ -121,6 +150,7 @@ const SIDEBAR_EXCEPTION_ONLY = new Set([
   "Form version",
   "Double counting",
   "Stale stream selections",
+  "Stale specialization selections",
   "University of Twente secondary enrollment",
   "Seminar scheduling",
 ]);
@@ -162,14 +192,17 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
   const safeData = asRecord(data);
   const route = safeReport.route ?? resolveEsRoute(safeData, config);
   const rules = safeReport.rules ?? resolveEsRules(safeData, config);
-  const sectionLabels = esSectionLabels(route);
+  const academicYear = labels.year ?? safeReport.academicYear ?? config.academicYear;
+  const current = academicYear === "2026-2027";
+  const homologationLabels = current ? selfChosenHomologationLabels(choiceLookup) : null;
+  const sectionLabels = esSectionLabels(route, academicYear);
   const selected = safeReport.selected;
   const personalInfo = asRecord(safeData.personal_info);
   const summaryEyebrow = labels.summaryEyebrow ?? "ES Program of Examinations";
   const summaryTitle = labels.summaryTitle ?? "Form 1: ES Program of Examinations";
   const generatedOn = formatCurrentDate();
 
-  const streamSelection = selected.stream ?? safeData.stream;
+  const streamSelection = selected.stream ?? (current ? undefined : safeData.stream);
   const streamLabel = choiceLabel(
     choiceLookup,
     "stream",
@@ -213,7 +246,7 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
       ],
     })),
     ...manualSummaryRows("Free elective", freeElectiveRows),
-    ...manualSummaryRows("Homologation", homologationRows),
+    ...(current ? [] : manualSummaryRows("Homologation", homologationRows)),
   ];
   const hasHomologationCourses = homologationRows.length > 0;
   const hasSelfChosenHomologationCourses = selfChosenState === true
@@ -271,6 +304,9 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
 
       <section class="summary-section">
         <h3>Student and graduation information</h3>
+        ${current && route.usesStreams ? `
+          <p class="summary-inline-detail">Selected specialization: <b>${formatText(streamLabel)}</b></p>
+        ` : ""}
         ${renderDetailsTable([
           ["Name", personalInfo.name],
           ["Student ID", personalInfo.id],
@@ -287,9 +323,9 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
       </section>
 
       ${route.usesStreams ? `<section class="summary-section">
-        <h3>Selected stream and mandatory courses</h3>
-        <p class="summary-inline-detail"><strong>Selected stream:</strong> ${formatText(streamLabel)}</p>
-        ${renderCourseTable(selected.streamMandatoryCourses, "No stream mandatory courses were reported.")}
+        <h3>${current ? sectionLabels.specializationMandatory : "Selected stream and mandatory courses"}</h3>
+        ${current ? "" : `<p class="summary-inline-detail"><strong>Selected stream:</strong> ${formatText(streamLabel)}</p>`}
+        ${renderCourseTable(selected.streamMandatoryCourses, `No ${sectionLabels.specializationMandatory.toLowerCase()} were reported.`)}
       </section>` : ""}
 
       <section class="summary-section summary-section--allow-break">
@@ -310,15 +346,16 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
         ${renderDetailsTable([
           ["Homologation included", yesNo(safeData.homologation)],
           ...(homologationState === true
-            ? [["Self-chosen homologation included", yesNo(safeData.self_chosen_homologation)]]
+            ? [[homologationLabels?.choice ?? "Self-chosen homologation included", yesNo(safeData.self_chosen_homologation)]]
             : []),
         ])}
         ${renderReportTable(
           ["Type", "Course code", "Course title", "Credits"],
           freeSpaceRows,
-          "No free-elective or homologation rows entered.",
+          current ? "No other free electives entered." : "No free-elective or homologation rows entered.",
           "summary-table--course-data summary-table--es-free-space",
         )}
+        ${current ? renderHomologationTable(homologationRows) : ""}
       </section>
 
       <section class="summary-section">
@@ -370,14 +407,17 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
         <h3>Changes, motivations and notes</h3>
         ${renderNotes([
           ...(updateDetailsActive ? [["Changes to the previously approved program", safeData.changes]] : []),
-          ...(selfChosenDetailsActive ? [["Motivation for self-chosen homologation courses", safeData.homologation_motivation]] : []),
+          ...(selfChosenDetailsActive ? [[homologationLabels?.motivation
+            ?? "Motivation for self-chosen homologation courses", safeData.homologation_motivation]] : []),
           ["Additional notes for the Examination Committee", safeData.committee_notes],
         ])}
       </section>
 
       <section class="summary-section">
         <h3>Credits subtotals</h3>
-        ${renderSubtotalsTable(safeReport)}
+        ${current
+          ? renderCreditSubtotalTable(safeReport.subtotals, creditSubtotalRows(safeReport, academicYear))
+          : renderSubtotalsTable(safeReport)}
       </section>
 
       <section class="summary-section summary-section--allow-break">
@@ -426,6 +466,7 @@ export function compactEsSummaryValidations(validations, options = {}) {
       graduation.push(validation);
     } else if ([
       "Stream mandatory courses",
+      "Specialization mandatory courses",
       "Manual elective rows",
       "Internship selection",
       "Program coherence review",
@@ -510,6 +551,7 @@ function normalizeReport(report) {
     ]),
   );
   const sourceSelected = asRecord(source.selected);
+  subtotals.additionalGraduation = subtotals.graduationPhase - subtotals.preparationProject - subtotals.graduationProject;
   const validations = asArray(source.validations);
   const hasErrors = typeof source.hasErrors === "boolean"
     ? source.hasErrors

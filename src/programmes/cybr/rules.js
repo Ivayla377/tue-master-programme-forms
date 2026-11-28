@@ -1,10 +1,36 @@
 // Builds CYBR-specific academic validation results from calculated programme data.
 import { duplicateCourseValidations } from "../../shared/course-selection.js";
 import { formatCredits } from "../../shared/credit-utils.js";
+import { minimumCreditValidation } from "../../shared/validation-utils.js";
 export { resolveCybrRules } from "./form-config.js";
 
 export function buildCybrValidations(values) {
-  const validations = [
+  const { rules, separateMcsAllocation } = values;
+  const validations = separateMcsAllocation ? [
+    {
+      label: "Mandatory components",
+      status: values.flags.mandatoryComponentsComplete ? "success" : "error",
+      detail: creditProgress(values.mandatory, rules.mandatoryCredits),
+    },
+    minimumCreditValidation(
+      "Cybersecurity electives",
+      values.cybrElectives,
+      rules.cybrElectiveMinimum,
+      creditProgress(rules.cybrElectiveMinimum, rules.cybrElectiveMinimum),
+    ),
+    minimumCreditValidation(
+      "IAM/CSE courses",
+      values.mcsElectives,
+      rules.mcsMinimum,
+      creditProgress(rules.mcsMinimum, rules.mcsMinimum),
+    ),
+    minimumCreditValidation(
+      "Free-elective space",
+      values.freeElectiveSpace,
+      rules.freeElectiveSpaceMinimum,
+      creditProgress(values.freeElectiveSpace, rules.freeElectiveSpaceMinimum),
+    ),
+  ] : [
     {
       label: "Mandatory components",
       status:
@@ -44,7 +70,10 @@ export function buildCybrValidations(values) {
         `${formatCredits(values.freeElectiveSpace)} / at least `
         + `${formatCredits(values.rules.freeElectiveSpaceMinimum)}.`,
     },
-    totalValidation(values.total, values.rules.programmeTarget),
+  ];
+
+  validations.push(
+    totalValidation(values.total, rules.programmeTarget, separateMcsAllocation),
     {
       label: "Homologation credits",
       status:
@@ -57,7 +86,7 @@ export function buildCybrValidations(values) {
           : `${formatCredits(values.homologation)} / maximum `
             + `${formatCredits(values.rules.homologationMaximum)}.`,
     },
-  ];
+  );
 
   if (!values.flags.homologationSelectionComplete) {
     validations.push({
@@ -70,10 +99,11 @@ export function buildCybrValidations(values) {
 
   if (!values.flags.otherMcsCoursesSelectionComplete) {
     validations.push({
-      label: "Other M&CS courses",
+      label: separateMcsAllocation ? "Other IAM/CSE courses" : "Other M&CS courses",
       status: "error",
-      detail:
-        "Add the other M&CS course details or answer No to this question.",
+      detail: separateMcsAllocation
+        ? "Add the other IAM/CSE course details or answer No to this question."
+        : "Add the other M&CS course details or answer No to this question.",
     });
   }
 
@@ -90,7 +120,7 @@ export function buildCybrValidations(values) {
 
   if (values.invalidMcsCourses.length > 0) {
     validations.push({
-      label: "M&CS-elective eligibility",
+      label: separateMcsAllocation ? "IAM/CSE course eligibility" : "M&CS-elective eligibility",
       status: "error",
       detail:
         `${values.invalidMcsCourses
@@ -122,14 +152,18 @@ export function buildCybrValidations(values) {
   return validations;
 }
 
-function totalValidation(total, programmeTarget) {
+function creditProgress(credits, target) {
+  return `${formatCredits(credits)} / ${formatCredits(target)}.`;
+}
+
+function totalValidation(total, programmeTarget, separateMcsAllocation) {
   if (total < programmeTarget) {
     return {
       label: "Total credits",
       status: "error",
-      detail:
-        `${formatCredits(total)} / at least `
-        + `${formatCredits(programmeTarget)}.`,
+      detail: separateMcsAllocation
+        ? creditProgress(total, programmeTarget)
+        : `${formatCredits(total)} / at least ${formatCredits(programmeTarget)}.`,
     };
   }
   if (total > programmeTarget) {
@@ -144,6 +178,8 @@ function totalValidation(total, programmeTarget) {
   return {
     label: "Total credits",
     status: "success",
-    detail: `${formatCredits(total, "credits")} selected.`,
+    detail: separateMcsAllocation
+      ? creditProgress(total, programmeTarget)
+      : `${formatCredits(total, "credits")} selected.`,
   };
 }

@@ -1,10 +1,15 @@
 // Builds IAM-specific academic validation results from calculated programme data.
 import { duplicateCourseValidations } from "../../shared/course-selection.js";
 import { formatCredits } from "../../shared/credit-utils.js";
+import { exactCreditValidation } from "../../shared/validation-utils.js";
 export { resolveIamRules } from "./form-config.js";
 
 export function buildIamValidations(values) {
   const validations = [
+    ...(values.fixed ? [
+      fixedCourseValidation("Mandatory courses", values.fixed.mandatory),
+      fixedCourseValidation("Graduation project", values.fixed.graduation),
+    ] : []),
     values.isQst ? {
       label: "QST specialization electives",
       status: values.flags.qstMinimumMet ? "success" : "error",
@@ -21,7 +26,9 @@ export function buildIamValidations(values) {
           : `${formatCredits(values.coreElectives)} / at least ${formatCredits(values.rules.coreMinimum)}.`,
     },
     {
-      label: values.isQst ? "Specialization total" : "Core and specialization total",
+      label: values.fixed
+        ? values.isQst ? "Specialization electives" : "Core and specialization electives"
+        : values.isQst ? "Specialization total" : "Core and specialization total",
       status:
         values.flags.coreSpecializationMinimumMet
           ? "success"
@@ -138,6 +145,19 @@ export function buildIamValidations(values) {
   }
 
   return validations;
+}
+
+function fixedCourseValidation(label, group) {
+  const detail = `${formatCredits(group.credits)} / ${formatCredits(group.requiredCredits)}.`;
+  const validation = exactCreditValidation(label, group.credits, group.requiredCredits, detail);
+  if (group.complete) return validation;
+  return {
+    ...validation,
+    status: "error",
+    detail: detail + (group.missing.length
+      ? ` Missing required courses: ${group.missing.join(", ")}.`
+      : " Check the required course selections."),
+  };
 }
 
 function totalValidation(total, programmeTarget) {

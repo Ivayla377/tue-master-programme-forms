@@ -15,8 +15,11 @@ import {
   hasText,
   numericCredits,
   parseCreditValue,
+  renderCreditSubtotalTable,
   renderDetailsTable,
   renderEctsPanel as renderSharedEctsPanel,
+  renderHomologationTable,
+  selfChosenHomologationLabels,
   renderNotes,
   renderReportTable,
   renderValidationList,
@@ -43,9 +46,13 @@ const SUMMARY_SUBTOTAL_ROWS = [
 ];
 
 const SIDEBAR_ALWAYS_VISIBLE = new Set([
+  "Mandatory courses",
+  "Graduation project",
   "Core electives",
+  "Core and specialization electives",
   "Core and specialization total",
   "QST specialization electives",
+  "Specialization electives",
   "Specialization total",
   "Total credits",
 ]);
@@ -63,6 +70,13 @@ const SIDEBAR_EXCEPTION_LABELS = new Set([
 
 export function renderIamEctsPanel(report) {
   const validations = selectIamSidebarValidations(report.validations);
+  if (report.selected?.graduationCourses) {
+    return renderSharedEctsPanel({
+      ...report,
+      validations,
+      hasWarnings: validations.some(validation => validation.status === "warning"),
+    }, creditSubtotalRows(report), { hierarchical: true });
+  }
   const mandatory = mandatorySubtotalEntries(report);
   return renderSharedEctsPanel(
     {
@@ -89,6 +103,8 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
   const safeData = asRecord(data);
   const selected = safeReport.selected;
   const isQst = safeReport.track.isQst;
+  const hasSeparateGraduation = Boolean(report?.selected?.graduationCourses);
+  const homologationLabels = hasSeparateGraduation ? selfChosenHomologationLabels(choiceLookup) : null;
   const personalInfo = asRecord(safeData.personal_info);
   const summaryEyebrow = labels.summaryEyebrow ?? "IAM Program of Examinations";
   const summaryTitle = labels.summaryTitle ?? "Form 1: IAM Program of Examinations";
@@ -100,14 +116,12 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
     ...selected.invalidSpecializationCourses.map((course) => typedCourseRow("Not counted", course, "summary-row--not-counted")),
   ];
 
+  const homologationRows = [...selected.homologationRows, ...selected.selfChosenHomologationRows];
   const freeRows = [
     ...selected.listedFreeElectiveCourses.map((course) => ({
       cells: ["Listed free elective", courseCode(course), courseTitle(course), courseCredits(course)],
     })),
-    ...manualRows("Homologation", [
-      ...selected.homologationRows,
-      ...selected.selfChosenHomologationRows,
-    ]),
+    ...(hasSeparateGraduation ? [] : manualRows("Homologation", homologationRows)),
     ...manualRows("Other free elective", selected.freeElectiveRows),
   ];
 
@@ -143,8 +157,13 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
       </section>
 
       <section class="summary-section">
-        <h3>Mandatory components</h3>
-        ${renderCourseTable(selected.mandatoryCourses, "No mandatory components were reported.")}
+        <h3>${hasSeparateGraduation ? "Mandatory courses" : "Mandatory components"}</h3>
+        ${hasSeparateGraduation && isQst
+          ? `<h4>Common mandatory courses</h4>
+             ${renderCourseTable(selected.commonMandatoryCourses, "No common mandatory courses were reported.")}
+             <h4>QST mandatory courses</h4>
+             ${renderCourseTable(selected.qstMandatoryCourses, "No QST mandatory courses were reported.")}`
+          : renderCourseTable(selected.mandatoryCourses, "No mandatory components were reported.")}
       </section>
 
       <section class="summary-section summary-section--allow-break">
@@ -171,15 +190,16 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
         ${renderDetailsTable([
           ["Homologation included", yesNo(safeData.homologation)],
           ...(booleanValue(safeData.homologation) === true
-            ? [["Self-chosen homologation included", yesNo(safeData.self_chosen_homologation)]]
+            ? [[homologationLabels?.choice ?? "Self-chosen homologation included", yesNo(safeData.self_chosen_homologation)]]
             : []),
         ])}
         ${renderReportTable(
           ["Type", "Course code", "Course title", "Credits"],
           freeRows,
-          "No free-elective, homologation or bachelor rows entered.",
+          hasSeparateGraduation ? "No other free electives entered." : "No free-elective, homologation or bachelor rows entered.",
           "summary-table--course-data summary-table--completion",
         )}
+        ${hasSeparateGraduation ? renderHomologationTable(homologationRows) : ""}
       </section>
 
       <section class="summary-section">
@@ -195,6 +215,13 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
         ])}
         ${internshipCourse ? renderCourseTable([internshipCourse], "") : ""}
       </section>
+
+      ${hasSeparateGraduation ? `
+        <section class="summary-section">
+          <h3>Graduation project</h3>
+          ${renderCourseTable(selected.graduationCourses, "No graduation project was reported.")}
+        </section>
+      ` : ""}
 
       <section class="summary-section">
         <h3>External university courses</h3>
@@ -231,7 +258,7 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
         ${renderNotes([
           ["Changes to the previously approved program", booleanValue(safeData.previous) === true ? safeData.changes : undefined],
           [
-            "Motivation for self-chosen homologation courses",
+            homologationLabels?.motivation ?? "Motivation for self-chosen homologation courses",
             booleanValue(safeData.self_chosen_homologation) === true
               ? safeData.homologation_motivation
               : undefined,
@@ -242,7 +269,9 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
 
       <section class="summary-section">
         <h3>Credits subtotals</h3>
-        ${renderSubtotalsTable(safeReport)}
+        ${hasSeparateGraduation
+          ? renderCreditSubtotalTable(safeReport.subtotals, creditSubtotalRows(safeReport))
+          : renderSubtotalsTable(safeReport)}
       </section>
 
       <section class="summary-section summary-section--allow-break">
@@ -290,6 +319,9 @@ function normalizeReport(report) {
       homologationMaximum: numericCredits(sourceRules.homologationMaximum),
     },
     subtotals: {
+      mandatory: numericCredits(sourceSubtotals.mandatory),
+      commonMandatory: numericCredits(sourceSubtotals.commonMandatory),
+      qstMandatory: numericCredits(sourceSubtotals.qstMandatory),
       professionalPortfolio: numericCredits(sourceSubtotals.professionalPortfolio),
       finalProject: numericCredits(sourceSubtotals.finalProject),
       coreElectives: numericCredits(sourceSubtotals.coreElectives),
@@ -309,6 +341,9 @@ function normalizeReport(report) {
     },
     selected: {
       mandatoryCourses: asArray(sourceSelected.mandatoryCourses),
+      commonMandatoryCourses: asArray(sourceSelected.commonMandatoryCourses),
+      qstMandatoryCourses: asArray(sourceSelected.qstMandatoryCourses),
+      graduationCourses: asArray(sourceSelected.graduationCourses),
       qstSpecializationCourses: asArray(sourceSelected.qstSpecializationCourses),
       invalidQstCourses: asArray(sourceSelected.invalidQstCourses),
       coreElectiveCourses: asArray(sourceSelected.coreElectiveCourses),
@@ -325,6 +360,31 @@ function normalizeReport(report) {
     },
     validations,
   };
+}
+
+function creditSubtotalRows(report) {
+  const isQst = report.track?.isQst;
+  const internship = ["internship", "Internship"];
+  const internshipInSpecialization = report.selected.internship.component === "Specialization electives";
+  return [
+    ["mandatory", "Mandatory courses", isQst ? [
+      ["commonMandatory", "Common mandatory courses"],
+      ["qstMandatory", "QST mandatory courses"],
+    ] : []],
+    ["coreAndSpecialization", isQst ? "Specialization electives" : "Core and specialization electives", [
+      isQst ? ["qstSpecialization", "QST specialization electives"] : ["coreElectives", "Core electives"],
+      ["listedSpecialization", isQst ? "IAM specialization electives" : "Specialization electives"],
+      ["mastermathSpecialization", "Mastermath / approved specialization electives"],
+      ...(internshipInSpecialization ? [internship] : []),
+    ]],
+    ["freeElectiveSpace", "Free-elective space", [
+      ["listedFreeElectives", "Listed free electives"],
+      ["homologation", "Homologation"],
+      ["freeElectiveRows", "Other free electives"],
+      ...(internshipInSpecialization ? [] : [internship]),
+    ]],
+    ["finalProject", "Graduation project"],
+  ];
 }
 
 function renderSubtotalsTable(report) {

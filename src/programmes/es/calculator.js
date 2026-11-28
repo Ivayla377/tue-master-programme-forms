@@ -59,7 +59,9 @@ export const createChoiceLookup = createEsChoiceLookup;
 export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   const config = choiceLookup.esConfig ?? DEFAULT_ES_CONFIG;
   const route = resolveEsRoute(data, config);
-  const sectionLabels = esSectionLabels(route);
+  const { academicYear } = config;
+  const sectionLabels = esSectionLabels(route, academicYear);
+  const { electiveKind } = sectionLabels;
   const rules = resolveEsRules(data, config);
   const claimed = createCourseClaims(choiceLookup);
   const duplicates = [];
@@ -110,7 +112,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   };
   claim(commonMandatoryCourses, sectionLabels.mandatory);
   claim([graduation.preparationProject, graduation.graduationProject, ...graduation.additionalCourses], "Graduation courses");
-  claim(streamMandatoryCourses, "Stream mandatory courses");
+  claim(streamMandatoryCourses, sectionLabels.specializationMandatory);
   claim([internship.course], "Internship");
   internship.counted = internship.course?.counted ?? false;
 
@@ -136,7 +138,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
       invalidStreamElectiveCourses.push({
         ...course,
         exclusionReason:
-          `Not in the selected ${route.usesStreams ? "stream's" : "track's"} current ${config.academicYear} PER elective list.`,
+          `Not in the selected ${route.usesStreams ? `${electiveKind}'s` : "track's"} current ${academicYear} PER elective list.`,
       });
     }
   }
@@ -154,8 +156,8 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
         ...readCourse(electiveQuestion)(value),
         sourceField: electiveQuestion,
         exclusionReason: streamDefinition
-          ? "Selection belongs to a non-selected stream field."
-          : "No single valid stream is selected.",
+          ? `Selection belongs to a non-selected ${electiveKind} field.`
+          : `No single valid ${electiveKind} is selected.`,
       })));
 
   const homologationActive = booleanValue(data.homologation) === true;
@@ -328,6 +330,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   };
 
   const validations = buildEsValidations({
+    academicYear,
     route,
     sectionLabels,
     routeSelectionValid: !data.program_track
@@ -371,8 +374,15 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   });
 
   return {
+    academicYear,
     route,
     rules,
+    ...(academicYear === "2026-2027" ? { surveyCreditInputs: {
+      credits_homologation: homologationCredits,
+      credits_free_rows: freeElectiveRowCredits,
+      credits_free_space: freeElectiveSpace,
+      credits_total: total,
+    } } : {}),
     allocationCredits: {
       credits_stream_electives_excess: streamElectivesExcess,
     },
