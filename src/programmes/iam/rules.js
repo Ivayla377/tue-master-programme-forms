@@ -1,7 +1,7 @@
 // Builds IAM-specific academic validation results from calculated programme data.
-import { duplicateCourseValidations } from "../../shared/course-selection.js";
+import { duplicateCourseValidations, roundCredits } from "../../shared/course-selection.js";
 import { formatCredits } from "../../shared/credit-utils.js";
-import { exactCreditValidation } from "../../shared/validation-utils.js";
+import { exactCreditValidation, minimumCreditValidation } from "../../shared/validation-utils.js";
 export { resolveIamRules } from "./form-config.js";
 
 export function buildIamValidations(values) {
@@ -36,6 +36,7 @@ export function buildIamValidations(values) {
       detail:
         `${formatCredits(values.coreAndSpecialization)} / at least ${formatCredits(values.rules.coreSpecializationMinimum)}.`,
     },
+    ...(values.rules.freeElectiveSpaceMaximum !== undefined ? [freeElectiveValidation(values)] : []),
     totalValidation(values.total, values.rules.programmeTarget),
     {
       label: "Homologation credits",
@@ -158,6 +159,22 @@ function fixedCourseValidation(label, group) {
       ? ` Missing required courses: ${group.missing.join(", ")}.`
       : " Check the required course selections."),
   };
+}
+
+function freeElectiveValidation({ freeElectiveSpace, coreAndSpecialization, rules }) {
+  const label = "Free-elective space";
+  const excess = Math.max(0, coreAndSpecialization - rules.coreSpecializationMinimum);
+  const required = Math.max(0, roundCredits(rules.freeElectiveSpaceMaximum - excess));
+  if (freeElectiveSpace > required) {
+    return {
+      label,
+      status: "warning",
+      detail: `${formatCredits(freeElectiveSpace)} selected. ${formatCredits(required)} required.`,
+    };
+  }
+
+  return minimumCreditValidation(label, freeElectiveSpace, required,
+    `${formatCredits(freeElectiveSpace)} / ${formatCredits(required)}.`);
 }
 
 function totalValidation(total, programmeTarget) {

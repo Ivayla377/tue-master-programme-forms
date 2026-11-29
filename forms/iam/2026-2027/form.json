@@ -119,7 +119,7 @@
     },
     {
       "name": "mandatory_and_core",
-      "title": "Mandatory and core courses",
+      "title": "{mandatory_and_core_page_title}",
       "elements": [
         {
           "type": "panel",
@@ -199,7 +199,7 @@
           "type": "checkbox",
           "name": "core_electives",
           "title": "Core electives",
-          "description": "Select at least four core electives.",
+          "description": "Select at least four core electives. Together with the specialization electives on the next page, these must account for at least {required_core_specialization_credits} credits.",
           "isRequired": true,
           "choices": [
             {
@@ -234,7 +234,7 @@
           "type": "checkbox",
           "name": "qst_specialization_electives",
           "title": "QST specialization electives",
-          "description": "Select at least {rule_qst_min_credits} credits here. These credits count toward the {rule_qst_specialization_min_credits}-credit combined specialization requirement. On the next page, add eligible IAM or other approved specialization electives as needed.",
+          "description": "Select at least {rule_qst_min_credits} credits of QST specialization electives. Together with the specialization electives on the next page, these must account for at least {required_core_specialization_credits} credits.",
           "visibleIf": "{program_track} = 'qst'",
           "clearIfInvisible": "onHidden",
           "isRequired": true,
@@ -286,14 +286,8 @@
     {
       "name": "specialization",
       "title": "Specialization electives",
-      "description": "Select eligible courses here before continuing to the free-elective space. The combined requirement is at least {required_core_specialization_credits} credits.",
+      "description": "{specialization_description}",
       "elements": [
-        {
-          "type": "html",
-          "name": "qst_specialization_progress",
-          "visibleIf": "{program_track} = 'qst'",
-          "html": "<p>QST specialization electives: {counted_qst_specialization} of at least {rule_qst_min_credits} credits. Combined specialization electives: {counted_specialization} of at least {rule_qst_specialization_min_credits} credits.</p><p>Additional specialization credits needed: {remaining_specialization}. The QST-specific minimum still applies.</p>"
-        },
         {
           "type": "tagbox",
           "name": "specialization_electives",
@@ -534,7 +528,7 @@
     {
       "name": "free_space",
       "title": "Free-elective space",
-      "description": "The free-elective space is normally 15 credits. Additional core or specialization electives reduce the amount needed here. It can be filled with listed free electives, other free electives or homologation courses.",
+      "description": "The free-elective space is {rule_free_elective_space_max_credits} credits. It can be filled with the listed free electives, other free electives or homologation courses.",
       "elements": [
         {
           "type": "panel",
@@ -542,6 +536,12 @@
           "title": "Free elective courses",
           "description": "Add master-level courses that are not already counted elsewhere in your study program. These may be offered by your own program, another TU/e department or another university. Courses must not substantially overlap with each other or with other courses in your program.",
           "elements": [
+            {
+              "type": "html",
+              "name": "extra_core_specialization_credits_notice",
+              "visibleIf": "{program_track} = 'standard' and {extra_core_specialization_credits} > 0",
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Your selected core and specialization electives exceed the combined requirement by {extra_core_specialization_credits} credits. These credits reduce the remaining free-elective space to {adjusted_free_elective_space} credits.</p>"
+            },
             {
               "type": "checkbox",
               "name": "listed_free_electives",
@@ -817,6 +817,11 @@
       "includeIntoResult": true
     },
     {
+      "name": "rule_free_elective_space_max_credits",
+      "expression": "15",
+      "includeIntoResult": true
+    },
+    {
       "name": "rule_homologation_max_credits",
       "expression": "15",
       "includeIntoResult": true
@@ -927,9 +932,25 @@
       "includeIntoResult": true
     },
     {
+      "name": "specialization_description",
+      "expression": "iif({program_track} = 'qst', 'QST and other specialization electives', 'Core and specialization electives') + ', including an optional internship, must together account for ' + iif({program_track} = 'qst', 'at least ', '') + {required_core_specialization_credits} + ' credits.'"
+    },
+    {
+      "name": "extra_core_specialization_credits",
+      "expression": "round(max(0, {core_and_specialization_credits} - {required_core_specialization_credits}), 3)"
+    },
+    {
+      "name": "adjusted_free_elective_space",
+      "expression": "round(max(0, {rule_free_elective_space_max_credits} - {extra_core_specialization_credits}), 3)"
+    },
+    {
       "name": "qst_specialization_credits",
       "expression": "iif({program_track} = 'qst', count({qst_specialization_electives}) * 5 + iif({qst_specialization_electives} contains '2mmc30', 3, 0), 0)",
       "includeIntoResult": true
+    },
+    {
+      "name": "mandatory_and_core_page_title",
+      "expression": "iif({program_track} = 'qst', 'Mandatory and QST courses', 'Mandatory and core courses')"
     },
     {
       "name": "mandatory_courses_title",

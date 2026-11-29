@@ -54,6 +54,7 @@ const SIDEBAR_ALWAYS_VISIBLE = new Set([
   "QST specialization electives",
   "Specialization electives",
   "Specialization total",
+  "Free-elective space",
   "Total credits",
 ]);
 

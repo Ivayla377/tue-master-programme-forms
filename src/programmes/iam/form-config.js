@@ -28,6 +28,7 @@ export const IAM_RULE_FIELD_NAMES = Object.freeze({
   coreMinimum: "rule_core_min_credits",
   coreMinimumCount: "rule_core_min_count",
   coreSpecializationMinimum: "rule_core_specialization_min_credits",
+  freeElectiveSpaceMaximum: "rule_free_elective_space_max_credits",
   homologationMaximum: "rule_homologation_max_credits",
   internshipInSpecialization: "rule_internship_in_specialization",
   qstMinimum: "rule_qst_min_credits",
@@ -44,8 +45,8 @@ export function createIamChoiceLookup(surveyJson = surveySource) {
 
 export function buildIamFormConfig(surveyJson, lookup) {
   const ruleFields = { ...IAM_RULE_FIELD_NAMES };
-  // Earlier definitions do not have QST or the new internship allocation.
-  for (const key of ["internshipInSpecialization", "qstMinimum", "qstSpecializationMinimum"]) {
+  // Earlier definitions omit these elective rules.
+  for (const key of ["freeElectiveSpaceMaximum", "internshipInSpecialization", "qstMinimum", "qstSpecializationMinimum"]) {
     if (!surveyJson.calculatedValues?.some(({ name }) => name === ruleFields[key])) {
       delete ruleFields[key];
     }

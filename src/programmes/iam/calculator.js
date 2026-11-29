@@ -203,10 +203,9 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     roundCredits(qstSpecialization + listedSpecialization + mastermathSpecialization
       + (internshipInSpecialization ? internshipCredits : 0)),
   );
-  const coreAndSpecialization = subtotal(
-    "core_and_specialization_credits",
-    roundCredits(coreElectives + specializationElectives),
-  );
+  const combinedElectiveCredits = roundCredits(coreElectives + specializationElectives);
+  const coreAndSpecialization = fixed ? combinedElectiveCredits
+    : subtotal("core_and_specialization_credits", combinedElectiveCredits);
   const listedFreeElectives = subtotal(
     "listed_free_elective_credits",
     sumCourses(listedFreeSelection.courses),
@@ -287,6 +286,7 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     coreCount,
     specializationElectives,
     coreAndSpecialization,
+    freeElectiveSpace,
     total,
     assignedHomologation,
     selfChosenHomologation,
@@ -304,6 +304,7 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
   return {
     rules,
     ...(fixed ? { surveyCreditInputs: {
+      core_and_specialization_credits: coreAndSpecialization,
       assigned_homologation_credits: assignedHomologation,
       self_chosen_homologation_credits: selfChosenHomologation,
       homologation_credits: homologation,
