@@ -10,6 +10,10 @@ export const PROGRAMME_METADATA_QUESTIONS = Object.freeze({
   versionNotice: "programme_version_notice",
 });
 
+export function programmeAcademicYear(lookup) {
+  return String(defaultQuestionValue(lookup, PROGRAMME_METADATA_QUESTIONS.academicYear)).trim();
+}
+
 export function readProgrammeFormMetadata(surveySource) {
   const lookup = createChoiceLookup(surveySource);
   const summaryTitle = String(
@@ -18,10 +22,7 @@ export function readProgrammeFormMetadata(surveySource) {
   const pageTitle = summaryTitle
     .replace(/^Form\s+\d+:\s*/i, "")
     .trim();
-  const academicYear = String(defaultQuestionValue(
-    lookup,
-    PROGRAMME_METADATA_QUESTIONS.academicYear,
-  )).trim();
+  const academicYear = programmeAcademicYear(lookup);
   const versionNotice = String(defaultQuestionValue(
     lookup,
     PROGRAMME_METADATA_QUESTIONS.versionNotice,

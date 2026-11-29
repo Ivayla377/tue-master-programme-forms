@@ -17,6 +17,8 @@ import {
   parseCreditValue,
   renderCreditSubtotalTable,
   renderDetailsTable,
+  renderExternalCourseSection,
+  courseReviewCell,
   renderEctsPanel as renderSharedEctsPanel,
   renderHomologationTable,
   selfChosenHomologationLabels,
@@ -24,6 +26,7 @@ import {
   renderReportTable,
   renderValidationList,
   validationStatus,
+  visibleReportValidations,
 } from "../../shared/summary-rendering.js";
 
 const PANEL_SUBTOTAL_ROWS = [
@@ -70,8 +73,9 @@ const SIDEBAR_EXCEPTION_LABELS = new Set([
 ]);
 
 export function renderIamEctsPanel(report) {
-  const validations = selectIamSidebarValidations(report.validations);
-  if (report.selected?.graduationCourses) {
+  const current = Boolean(report.selected?.graduationCourses);
+  const validations = selectIamSidebarValidations(visibleReportValidations(report, current), current);
+  if (current) {
     return renderSharedEctsPanel({
       ...report,
       validations,
@@ -90,9 +94,10 @@ export function renderIamEctsPanel(report) {
   );
 }
 
-export function selectIamSidebarValidations(validations) {
+export function selectIamSidebarValidations(validations, current = false) {
   return asArray(validations).filter((validation) => {
     const label = String(asRecord(validation).label ?? "");
+    if (current && label === "External course information") return validationStatus(validation) === "error";
     if (SIDEBAR_ALWAYS_VISIBLE.has(label)) return true;
     if (!SIDEBAR_EXCEPTION_LABELS.has(label)) return false;
     return validationStatus(validation) !== "success";
@@ -120,7 +125,7 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
   const homologationRows = [...selected.homologationRows, ...selected.selfChosenHomologationRows];
   const freeRows = [
     ...selected.listedFreeElectiveCourses.map((course) => ({
-      cells: ["Listed free elective", courseCode(course), courseTitle(course), courseCredits(course)],
+      cells: ["Listed free elective", courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
     })),
     ...(hasSeparateGraduation ? [] : manualRows("Homologation", homologationRows)),
     ...manualRows("Other free elective", selected.freeElectiveRows),
@@ -224,20 +229,22 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
         </section>
       ` : ""}
 
-      <section class="summary-section">
-        <h3>External university courses</h3>
-        ${renderDetailsTable([
-          ["External university courses declared", yesNo(safeData.external_courses)],
-          ...(externalActive
-            ? [
-                ["External institution(s)", safeData.external_course_institutions],
-                ["Course-description links", safeData.external_course_links],
-                ["Motivation for selection", safeData.external_course_motivation],
-                ["Explanation of non-overlap", safeData.external_course_overlap],
-              ]
-            : []),
-        ])}
-      </section>
+      ${report.externalCourses ? renderExternalCourseSection(report.externalCourses) : `
+        <section class="summary-section">
+          <h3>External university courses</h3>
+          ${renderDetailsTable([
+            ["External university courses declared", yesNo(safeData.external_courses)],
+            ...(externalActive
+              ? [
+                  ["External institution(s)", safeData.external_course_institutions],
+                  ["Course-description links", safeData.external_course_links],
+                  ["Motivation for selection", safeData.external_course_motivation],
+                  ["Explanation of non-overlap", safeData.external_course_overlap],
+                ]
+              : []),
+          ])}
+        </section>
+      `}
 
       ${selected.duplicates.length > 0
         ? `<section class="summary-section summary-section--allow-break">
@@ -277,7 +284,9 @@ export function renderIamSummary(report, data, choiceLookup, labels = {}) {
 
       <section class="summary-section summary-section--allow-break">
         <h3>Validation results</h3>
-        ${renderValidationList(compactIamSummaryValidations(safeReport.validations), "No validation results were reported.")}
+        ${renderValidationList(compactIamSummaryValidations(
+          visibleReportValidations(safeReport, hasSeparateGraduation),
+        ), "No validation results were reported.")}
       </section>
 
       <section class="summary-section summary-section--committee">
@@ -444,14 +453,14 @@ function renderCourseTable(courses, emptyText, modifier = "summary-table--three-
 
 function courseRow(course, className = "") {
   return {
-    cells: [courseCode(course), courseTitle(course), courseCredits(course)],
+    cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
     className: className || (course.counted === false ? "summary-row--not-counted" : ""),
   };
 }
 
 function typedCourseRow(type, course, className = "") {
   return {
-    cells: [type, courseCode(course), courseTitle(course), courseCredits(course)],
+    cells: [type, courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
     className,
   };
 }
@@ -460,7 +469,7 @@ function manualRows(type, rows, includeLink = false) {
   return asArray(rows).map((row) => ({
     cells: [
       type,
-      courseCode(row),
+      courseReviewCell(row, courseCode(row)),
       includeLink && hasText(asRecord(row).masterCourse)
         ? `${courseTitle(row, "Not entered")} (prepares for ${displayText(asRecord(row).masterCourse)})`
         : courseTitle(row, "Not entered"),

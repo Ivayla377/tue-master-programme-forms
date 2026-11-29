@@ -182,7 +182,7 @@ export function claimManualCourseRows(
       rowNumber: row.rowNumber,
     };
     const counted = claimCourse(item, component, claimed, duplicates);
-    return {
+    const reportRow = {
       ...row,
       counted,
       duplicate: item.duplicate === true,
@@ -190,6 +190,8 @@ export function claimManualCourseRows(
         ? ""
         : "Not counted (duplicate)",
     };
+    if (counted) claimed.courses.get(claimed.identity(item.code)).reportRow = reportRow;
+    return reportRow;
   });
 }
 

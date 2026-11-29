@@ -15,6 +15,7 @@ import {
   sumCourses,
 } from "../../shared/course-selection.js";
 import { allocateCoursesToTarget } from "../../shared/elective-allocation.js";
+import { evaluateExternalCourses } from "../../shared/external-courses.js";
 import { readNumericValue } from "../../shared/survey-rules.js";
 import { validationState } from "../../shared/validation-utils.js";
 import {
@@ -276,7 +277,10 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   const internshipAnswered = hasBooleanAnswer(data.internship);
   const externalAnswered = hasBooleanAnswer(data.external_courses);
   const externalSelected = booleanValue(data.external_courses) === true;
-  const externalCoursePresent = [
+  const externalCourses = evaluateExternalCourses(data, choiceLookup, claimed, [
+    graduation.preparationProject, graduation.graduationProject, ...graduation.additionalCourses, internship.course,
+  ]);
+  const externalCoursePresent = externalCourses ? externalCourses.required.length > 0 : [
     ...streamElectiveCourses,
     ...invalidStreamElectiveCourses,
     ...freeElectiveRows,
@@ -286,7 +290,9 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   ));
   const externalEvidenceRequired = externalSelected || externalCoursePresent;
   const externalDeclarationConsistent = !externalCoursePresent || externalSelected;
-  const externalInformationComplete = !externalEvidenceRequired || (
+  const externalInformationComplete = externalCourses
+    ? !externalCourses.validations.some(({ status }) => status === "error")
+    : !externalEvidenceRequired || (
     hasText(data.external_course_institutions)
     && containsHttpUrl(data.external_course_links)
     && hasText(data.external_course_motivation)
@@ -302,8 +308,10 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     streamElectiveMinimumMet: streamElectivesSelected >= rules.streamElectiveTarget,
     freeElectiveSpaceMet: freeElectiveSpace >= rules.freeElectiveSpaceTarget,
     freeElectiveSpaceOver: freeElectiveSpace > rules.freeElectiveSpaceTarget,
-    preparationProjectValid: Boolean(graduation.preparationProject),
-    graduationProjectValid: Boolean(graduation.graduationProject),
+    preparationProjectValid: Boolean(graduation.preparationProject)
+      && (academicYear !== "2026-2027" || preparationProjectCredits === rules.preparationProjectCredits),
+    graduationProjectValid: Boolean(graduation.graduationProject)
+      && (academicYear !== "2026-2027" || graduationProjectCredits === rules.graduationProjectCredits),
     graduationPhaseComplete: graduationPhase === rules.graduationPhaseCredits,
     homologationWithinLimit: homologationCredits <= rules.homologationMaximum,
     selfChosenHomologationWithinLimit:
@@ -338,6 +346,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     duplicates,
     flags,
     stream,
+    commonMandatory,
     streamMandatory,
     streamElectivesSelected,
     streamElectivesExcess,
@@ -345,6 +354,8 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     staleStreamElectiveCourses,
     freeElectiveSpace,
     graduation,
+    preparationProjectCredits,
+    graduationProjectCredits,
     graduationPhase,
     total,
     incompatibleCombinations,
@@ -359,6 +370,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     homologationMotivationPresent,
     internship,
     internshipAnswered,
+    externalCourses,
     externalCoursePresent,
     externalEvidenceRequired,
     externalDeclarationConsistent,
@@ -374,6 +386,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   });
 
   return {
+    externalCourses,
     academicYear,
     route,
     rules,

@@ -10,11 +10,14 @@ import {
   graduationClusterDetails,
   renderCreditSubtotalTable,
   renderDetailsTable,
+  renderExternalCourseSection,
+  courseReviewCell,
   renderEctsPanel as renderSharedEctsPanel,
   renderHomologationTable,
   selfChosenHomologationLabels,
   renderReportTable as renderSharedReportTable,
   renderValidationItem,
+  visibleReportValidations,
 } from "../../shared/summary-rendering.js";
 
 const PANEL_SUBTOTAL_ROWS = [
@@ -54,10 +57,12 @@ const CREDIT_SUBTOTALS = [
 ];
 
 export function renderCseEctsPanel(report, labels = {}) {
+  const current = labels.year === "2026-2027" || Boolean(report.surveyCreditInputs);
+  const panel = { ...report, validations: visibleReportValidations(report, current) };
   if (labels.year === "2026-2027") {
-    return renderSharedEctsPanel(report, CREDIT_SUBTOTALS, { hierarchical: true });
+    return renderSharedEctsPanel(panel, CREDIT_SUBTOTALS, { hierarchical: true });
   }
-  return renderSharedEctsPanel(report, PANEL_SUBTOTAL_ROWS);
+  return renderSharedEctsPanel(panel, PANEL_SUBTOTAL_ROWS);
 }
 
 export function renderCseSummary(report, data, choiceLookup, labels = {}) {
@@ -108,7 +113,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
           focusAreas.flatMap((area) => {
             const course = report.selected.foundationAssignment.get(area.value);
             return course
-              ? [{ cells: [area.label, courseCode(course), courseTitle(course), formatCourseCredits(course)] }]
+              ? [{ cells: [area.label, courseReviewCell(course, courseCode(course)), courseTitle(course), formatCourseCredits(course)] }]
               : [];
           }),
         )}
@@ -120,7 +125,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
         ${renderReportTable(
           ["Course code", "Course title", "Credits"],
           report.selected.extraCourses.map((course) => ({
-            cells: [courseCode(course), courseTitle(course), formatCourseCredits(course)],
+            cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), formatCourseCredits(course)],
           })),
         )}
       </section>
@@ -130,7 +135,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
         ${renderReportTable(
           ["Course code", "Course title", "Credits"],
           report.selected.specializationCourses.map((course) => ({
-            cells: [courseCode(course), courseTitle(course), formatCourseCredits(course)],
+            cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), formatCourseCredits(course)],
           })),
         )}
       </section>
@@ -167,7 +172,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
           ...report.selected.excessSpecializationCourses.map((course) => ({
             cells: [
               "Additional specialization elective",
-              courseCode(course),
+              courseReviewCell(course, courseCode(course)),
               courseTitle(course),
               formatCourseCredits(course),
             ],
@@ -175,7 +180,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
           ...report.selected.freeRows.map((row) => ({
             cells: [
               "Free elective",
-              row.code,
+              courseReviewCell(row, row.code),
               row.title,
               row.duplicate ? "Not counted (duplicate)" : row.validCredits && row.counted !== false ? formatCredits(row.credits) : "Not counted",
             ],
@@ -183,7 +188,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
           ...(current ? [] : report.selected.homologationRows.map((row) => ({
             cells: [
               "Homologation",
-              row.code,
+              courseReviewCell(row, row.code),
               row.title,
               row.duplicate ? "Not counted (duplicate)" : row.validCredits && row.counted !== false ? formatCredits(row.credits) : "Not counted",
             ],
@@ -195,20 +200,22 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
           : ""}
       </section>
 
-      <section class="summary-section">
-        <h3>External university courses</h3>
-        ${renderDetailsTable([
-          ["External university courses declared", yesNo(data.external_courses)],
-          ...(isTrue(data.external_courses)
-            ? [
-                ["External institution(s)", data.external_course_institutions],
-                ["Course-description links", data.external_course_links],
-                ["Motivation for selection", data.external_course_motivation],
-                ["Explanation of non-overlap", data.external_course_overlap],
-              ]
-            : []),
-        ])}
-      </section>
+      ${report.externalCourses ? renderExternalCourseSection(report.externalCourses) : `
+        <section class="summary-section">
+          <h3>External university courses</h3>
+          ${renderDetailsTable([
+            ["External university courses declared", yesNo(data.external_courses)],
+            ...(isTrue(data.external_courses)
+              ? [
+                  ["External institution(s)", data.external_course_institutions],
+                  ["Course-description links", data.external_course_links],
+                  ["Motivation for selection", data.external_course_motivation],
+                  ["Explanation of non-overlap", data.external_course_overlap],
+                ]
+              : []),
+          ])}
+        </section>
+      `}
 
       <section class="summary-section">
         <h3>Seminar and graduation project</h3>
@@ -217,7 +224,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
             ? [{
                 cells: [
                   "Seminar",
-                  courseCode(report.selected.seminar),
+                  courseReviewCell(report.selected.seminar, courseCode(report.selected.seminar)),
                   courseTitle(report.selected.seminar),
                   formatCourseCredits(report.selected.seminar),
                 ],
@@ -226,7 +233,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
           ...report.selected.graduationCourses.map((course) => ({
             cells: [
               "Graduation project",
-              courseCode(course),
+              courseReviewCell(course, courseCode(course)),
               courseTitle(course),
               formatCourseCredits(course),
             ],
@@ -253,7 +260,7 @@ export function renderCseSummary(report, data, choiceLookup, labels = {}) {
       <section class="summary-section">
         <h3>Validation results</h3>
         <ul class="validation-list">
-          ${report.validations.map(renderValidationItem).join("")}
+          ${visibleReportValidations(report, current).map(renderValidationItem).join("")}
         </ul>
       </section>
 

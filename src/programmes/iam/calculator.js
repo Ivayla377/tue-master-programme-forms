@@ -5,6 +5,7 @@ import {
   selectedValues,
 } from "../../shared/course-catalog.js";
 import { isTrue } from "../../shared/credit-utils.js";
+import { evaluateExternalCourses } from "../../shared/external-courses.js";
 import {
   claimCourse,
   createCourseClaims,
@@ -301,7 +302,13 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     homologationMotivationPresent,
   });
 
+  const externalCourses = evaluateExternalCourses(data, choiceLookup, claimed, [
+    ...(fixed?.graduation.courses ?? []), internship.course,
+  ]);
+  if (externalCourses) validations.push(...externalCourses.validations);
+
   return {
+    externalCourses,
     rules,
     ...(fixed ? { surveyCreditInputs: {
       core_and_specialization_credits: coreAndSpecialization,

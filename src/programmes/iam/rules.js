@@ -1,10 +1,11 @@
 // Builds IAM-specific academic validation results from calculated programme data.
 import { duplicateCourseValidations, roundCredits } from "../../shared/course-selection.js";
 import { formatCredits } from "../../shared/credit-utils.js";
-import { exactCreditValidation, minimumCreditValidation } from "../../shared/validation-utils.js";
+import { creditProgress, homologationLimitMessage, minimumCreditValidation } from "../../shared/validation-utils.js";
 export { resolveIamRules } from "./form-config.js";
 
 export function buildIamValidations(values) {
+  const { fixed, rules } = values;
   const validations = [
     ...(values.fixed ? [
       fixedCourseValidation("Mandatory courses", values.fixed.mandatory),
@@ -13,7 +14,8 @@ export function buildIamValidations(values) {
     values.isQst ? {
       label: "QST specialization electives",
       status: values.flags.qstMinimumMet ? "success" : "error",
-      detail: `${formatCredits(values.qstSpecialization)} / at least ${formatCredits(values.rules.qstMinimum)}.`,
+      detail: fixed ? creditProgress(values.qstSpecialization, rules.qstMinimum, "at least")
+        : `${formatCredits(values.qstSpecialization)} / at least ${formatCredits(rules.qstMinimum)}.`,
     } : {
       label: "Core electives",
       status:
@@ -21,7 +23,8 @@ export function buildIamValidations(values) {
           ? "success"
           : "error",
       detail:
-        values.flags.coreMinimumMet && values.flags.coreCountMet
+        fixed ? coreElectiveDetail(values)
+          : values.flags.coreMinimumMet && values.flags.coreCountMet
           ? `${values.coreCount} core electives selected (${formatCredits(values.coreElectives, "credits")}).`
           : `${formatCredits(values.coreElectives)} / at least ${formatCredits(values.rules.coreMinimum)}.`,
     },
@@ -34,10 +37,11 @@ export function buildIamValidations(values) {
           ? "success"
           : "error",
       detail:
-        `${formatCredits(values.coreAndSpecialization)} / at least ${formatCredits(values.rules.coreSpecializationMinimum)}.`,
+        fixed ? creditProgress(values.coreAndSpecialization, rules.coreSpecializationMinimum, "at least")
+          : `${formatCredits(values.coreAndSpecialization)} / at least ${formatCredits(rules.coreSpecializationMinimum)}.`,
     },
     ...(values.rules.freeElectiveSpaceMaximum !== undefined ? [freeElectiveValidation(values)] : []),
-    totalValidation(values.total, values.rules.programmeTarget),
+    totalValidation(values.total, values.rules.programmeTarget, fixed),
     {
       label: "Homologation credits",
       status:
@@ -45,7 +49,10 @@ export function buildIamValidations(values) {
           ? "success"
           : "error",
       detail:
-        values.homologation === 0
+        fixed ? (values.flags.homologationWithinLimit
+          ? creditProgress(values.homologation, rules.homologationMaximum, "maximum")
+          : homologationLimitMessage(rules.homologationMaximum))
+          : values.homologation === 0
           ? "No homologation credits included."
           : `${formatCredits(values.homologation)} / maximum ${formatCredits(values.rules.homologationMaximum)} homologation credits.`,
     },
@@ -149,22 +156,35 @@ export function buildIamValidations(values) {
 }
 
 function fixedCourseValidation(label, group) {
-  const detail = `${formatCredits(group.credits)} / ${formatCredits(group.requiredCredits)}.`;
-  const validation = exactCreditValidation(label, group.credits, group.requiredCredits, detail);
-  if (group.complete) return validation;
+  const detail = creditProgress(group.credits, group.requiredCredits);
+  if (group.complete) return { label, status: "success", detail };
   return {
-    ...validation,
+    label,
     status: "error",
-    detail: detail + (group.missing.length
+    detail: detail + "." + (group.missing.length
       ? ` Missing required courses: ${group.missing.join(", ")}.`
       : " Check the required course selections."),
   };
 }
 
-function freeElectiveValidation({ freeElectiveSpace, coreAndSpecialization, rules }) {
+function coreElectiveDetail({ coreCount, coreElectives, flags, rules }) {
+  const progress = creditProgress(coreElectives, rules.coreMinimum, "at least");
+  if (flags.coreCountMet) return `${progress}. ${coreCount} core electives selected.`;
+  if (flags.coreMinimumMet) return `${progress}. Select at least ${rules.coreMinimumCount} core electives.`;
+  return progress;
+}
+
+function freeElectiveValidation({ freeElectiveSpace, coreAndSpecialization, rules, fixed }) {
   const label = "Free-elective space";
   const excess = Math.max(0, coreAndSpecialization - rules.coreSpecializationMinimum);
   const required = Math.max(0, roundCredits(rules.freeElectiveSpaceMaximum - excess));
+  if (fixed) {
+    return {
+      label,
+      status: freeElectiveSpace < required ? "error" : freeElectiveSpace > required ? "warning" : "success",
+      detail: creditProgress(freeElectiveSpace, required),
+    };
+  }
   if (freeElectiveSpace > required) {
     return {
       label,
@@ -177,7 +197,14 @@ function freeElectiveValidation({ freeElectiveSpace, coreAndSpecialization, rule
     `${formatCredits(freeElectiveSpace)} / ${formatCredits(required)}.`);
 }
 
-function totalValidation(total, programmeTarget) {
+function totalValidation(total, programmeTarget, fixed) {
+  if (fixed) {
+    return {
+      label: "Total credits",
+      status: total < programmeTarget ? "error" : total > programmeTarget ? "warning" : "success",
+      detail: creditProgress(total, programmeTarget, "at least"),
+    };
+  }
   if (total < programmeTarget) {
     return {
       label: "Total credits",

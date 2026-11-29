@@ -8,11 +8,14 @@ import {
   graduationClusterDetails,
   renderCreditSubtotalTable,
   renderDetailsTable,
+  renderExternalCourseSection,
+  courseReviewCell,
   renderEctsPanel as renderSharedEctsPanel,
   renderHomologationTable,
   selfChosenHomologationLabels,
   renderReportTable,
   renderValidationItem,
+  visibleReportValidations,
 } from "../../shared/summary-rendering.js";
 
 const SUBTOTAL_ROWS = [
@@ -55,14 +58,16 @@ function creditSubtotals(report) {
 }
 
 export function renderEctsPanel(report, labels = {}) {
+  const current = labels.year === "2026-2027" || Boolean(report.surveyCreditInputs);
+  const panel = { ...report, validations: visibleReportValidations(report, current) };
   if (labels.year === "2026-2027") {
     return renderSharedEctsPanel({
-      ...report,
+      ...panel,
       subtotals: creditSubtotals(report),
-      validations: validationsInFormOrder(report.validations),
+      validations: validationsInFormOrder(panel.validations),
     }, CREDIT_SUBTOTALS, { hierarchical: true });
   }
-  return renderSharedEctsPanel(report, SUBTOTAL_ROWS);
+  return renderSharedEctsPanel(panel, SUBTOTAL_ROWS);
 }
 
 function validationsInFormOrder(validations) {
@@ -95,6 +100,7 @@ export function renderTrajectoryClassification(report) {
 export function renderSummary(report, data, choiceLookup, labels = {}) {
   const useFormOrder = labels.year === "2026-2027";
   const currentHomologation = useFormOrder || Boolean(report.surveyCreditInputs);
+  const validations = visibleReportValidations(report, currentHomologation);
   const homologationLabels = currentHomologation
     ? selfChosenHomologationLabels(choiceLookup, "unassigned_homologation", "unassigned_motivation") : null;
   const personalInfo = data.personal_info ?? {};
@@ -191,20 +197,22 @@ export function renderSummary(report, data, choiceLookup, labels = {}) {
           : ""}
       </section>
       ${useFormOrder ? seminarAndGraduation : ""}
-      <section class="summary-section">
-        <h3>External university courses</h3>
-        ${renderDetailsTable([
-          ["External university courses declared", yesNo(data.external_courses)],
-          ...(isTrue(data.external_courses)
-            ? [
-                ["External institution(s)", data.external_course_institutions],
-                ["Course-description links", data.external_course_links],
-                ["Motivation for selection", data.external_course_motivation],
-                ["Explanation of non-overlap", data.external_course_overlap],
-              ]
-            : []),
-        ])}
-      </section>
+      ${report.externalCourses ? renderExternalCourseSection(report.externalCourses) : `
+        <section class="summary-section">
+          <h3>External university courses</h3>
+          ${renderDetailsTable([
+            ["External university courses declared", yesNo(data.external_courses)],
+            ...(isTrue(data.external_courses)
+              ? [
+                  ["External institution(s)", data.external_course_institutions],
+                  ["Course-description links", data.external_course_links],
+                  ["Motivation for selection", data.external_course_motivation],
+                  ["Explanation of non-overlap", data.external_course_overlap],
+                ]
+              : []),
+          ])}
+        </section>
+      `}
       <section class="summary-section">
         <h3>Motivations and Notes</h3>
         ${renderNotes([
@@ -227,7 +235,7 @@ export function renderSummary(report, data, choiceLookup, labels = {}) {
       <section class="summary-section">
         <h3>Validation Results</h3>
         <ul class="validation-list">
-          ${(useFormOrder ? validationsInFormOrder(report.validations) : report.validations).map(renderValidationItem).join("")}
+          ${(useFormOrder ? validationsInFormOrder(validations) : validations).map(renderValidationItem).join("")}
         </ul>
       </section>
 
@@ -254,7 +262,7 @@ function renderSubtotalsTable(report) {
 
 function renderCourseRows(category, courses) {
   return courses.map((course) => ({
-    cells: [category, displayCourseLabel(course), formatCourseCredits(course)],
+    cells: [category, reportCourseLabel(course), formatCourseCredits(course)],
   }));
 }
 
@@ -265,7 +273,7 @@ function renderTrajectoryRows(type, trajectories) {
       cells: [type, trajectory.label, formatCredits(trajectory.credits)],
     },
     ...trajectory.courses.map((course) => ({
-      cells: ["", displayCourseLabel(course), formatCourseCredits(course)],
+      cells: ["", reportCourseLabel(course), formatCourseCredits(course)],
     })),
   ]);
 }
@@ -274,7 +282,7 @@ function renderFreeRows(rows, category = "Free elective") {
   return rows.map((row) => ({
     cells: [
       category,
-      [row.code, row.title].filter(Boolean).join(" "),
+      courseReviewCell(row, row.code, row.title),
       row.duplicate ? "Not counted (duplicate)" : row.validCredits ? formatCredits(row.credits) : "Not counted",
     ],
   }));
@@ -339,6 +347,12 @@ function renderTrajectoryClassificationItem(trajectory) {
       <span class="trajectory-classification__status">${escapeHtml(role)}</span>
     </li>
   `;
+}
+
+function reportCourseLabel(course) {
+  return course.reviewReasons?.length
+    ? courseReviewCell(course, course.displayCode, course.title)
+    : displayCourseLabel(course);
 }
 
 function displayCourseLabel(course) {

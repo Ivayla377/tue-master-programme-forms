@@ -3,6 +3,8 @@ import { duplicateCourseValidations } from "../../shared/course-selection.js";
 import { normalizeCourseCode } from "../../shared/course-catalog.js";
 import { formatCredits } from "../../shared/credit-utils.js";
 import {
+  creditProgress,
+  homologationLimitMessage,
   minimumCreditValidation,
   targetCreditValidation,
 } from "../../shared/validation-utils.js";
@@ -136,7 +138,7 @@ function choiceIsBlockedByCore(choice, coreElectiveCode) {
 }
 
 export function buildDsaiValidations(values) {
-  const { rules } = values;
+  const { rules, current } = values;
   const validations = [
     targetCreditValidation(
       "Core and core electives",
@@ -165,9 +167,9 @@ export function buildDsaiValidations(values) {
         && values.specializationMinor >= rules.minorMinimumCredits
           ? "success"
           : "error",
-      detail:
-        values.majorClassificationState === "choice_required"
-          ? "Choose the two major trajectories before the minor courses can be classified."
+      detail: values.majorClassificationState === "choice_required"
+        ? "Choose the two major trajectories before the minor courses can be classified."
+        : current ? creditProgress(values.specializationMinor, rules.minorMinimumCredits, "at least")
           : `${formatCredits(values.specializationMinor, "credits")} classified toward the minor requirement.`,
     },
     {
@@ -183,7 +185,7 @@ export function buildDsaiValidations(values) {
               .join(", ")
           : "Select at least one project course.",
     },
-    {
+    current ? seminarValidation(values) : {
       label: "Seminar",
       status:
         values.seminarCredits === rules.seminarCredits
@@ -239,7 +241,7 @@ export function buildDsaiValidations(values) {
     validations.push({
       label: "Homologation limit",
       status: "error",
-      detail: `Homologation exceeds the maximum of ${formatCredits(rules.homologationMaximumCredits, "credits")}.`,
+      detail: homologationLimitMessage(rules.homologationMaximumCredits),
     });
   }
 
@@ -247,7 +249,9 @@ export function buildDsaiValidations(values) {
     validations.push({
       label: "Homologation courses",
       status: "error",
-      detail: values.missingHomologationSelection
+      ...(current && values.missingHomologationSelection
+        && !values.invalidHomologationCourses?.length ? { showInSidebar: false } : {}),
+      detail: values.missingHomologationSelection && (!current || !values.invalidHomologationCourses?.length)
         ? "Select the included homologation courses or answer No to homologation."
         : "Select homologation courses from the course list.",
     });
@@ -263,7 +267,41 @@ export function buildDsaiValidations(values) {
   }
 
   validations.push(...duplicateCourseValidations(values.duplicates));
+  if (current) updateCreditDetails(validations, values);
   return validations;
+}
+
+function updateCreditDetails(validations, values) {
+  const { rules } = values;
+  const details = {
+    "Core and core electives": creditProgress(values.coreTotal, rules.coreCredits),
+    "Specialization total": creditProgress(
+      values.specializationTotal, rules.specializationMinimumCredits, "at least",
+    ),
+    "Free elective space": creditProgress(values.freeSpaceTotal, rules.freeElectiveSpaceCredits),
+    "Total credits": creditProgress(values.totalCredits, rules.programmeTarget, "at least"),
+  };
+  for (const validation of validations) {
+    if (Object.hasOwn(details, validation.label)) validation.detail = details[validation.label];
+    if (validation.label === "Specialization total"
+      && values.specializationTotal >= rules.specializationMinimumCredits
+      && values.specializationCount < rules.specializationMinimumCount) {
+      validation.status = "error";
+      validation.detail += `. Select at least ${rules.specializationMinimumCount} specialization elective courses.`;
+    }
+  }
+}
+
+function seminarValidation({ seminarCourse, seminarCredits, rules }) {
+  const complete = seminarCredits === rules.seminarCredits && Boolean(seminarCourse?.title);
+  const progress = creditProgress(seminarCredits, rules.seminarCredits);
+  return {
+    label: "Seminar",
+    status: complete ? "success" : "error",
+    detail: complete ? `${seminarCourse.displayCode} ${seminarCourse.title}`
+      : seminarCourse && !seminarCourse.title
+        ? `${progress}. Select a seminar from the course list.` : progress,
+  };
 }
 
 function majorTrajectoryValidationDetail(values) {

@@ -977,46 +977,67 @@
               "isRequired": true
             },
             {
-              "type": "text",
-              "name": "external_course_institutions",
+              "type": "paneldynamic",
+              "name": "external_course_declarations",
               "visibleIf": "{external_courses} = true",
-              "title": "External institution(s)",
+              "clearIfInvisible": "none",
+              "titleLocation": "hidden",
               "isRequired": true,
-              "requiredIf": "{external_courses} = true",
-              "placeholder": "Institution name(s)"
-            },
-            {
-              "type": "comment",
-              "name": "external_course_links",
-              "visibleIf": "{external_courses} = true",
-              "title": "Course-description link(s)",
-              "description": "Provide a course-catalogue or official description link for every external course.",
-              "isRequired": true,
-              "requiredIf": "{external_courses} = true",
-              "validators": [
+              "requiredErrorText": "Add at least one external course.",
+              "templateTitle": "External course {panelIndex}",
+              "panelsState": "expanded",
+              "panelCount": 1,
+              "keyName": "course_ref",
+              "keyDuplicationError": "This course already has an external-course declaration.",
+              "panelAddText": "Add external course",
+              "panelRemoveText": "Remove external course",
+              "confirmDelete": true,
+              "confirmDeleteText": "Remove this external-course declaration and its supporting answers?",
+              "templateElements": [
                 {
-                  "type": "regex",
-                  "text": "Provide at least one http(s) course-description link.",
-                  "regex": "[\\s\\S]*https?:\\/\\/\\S+[\\s\\S]*"
+                  "type": "dropdown",
+                  "name": "course_ref",
+                  "clearIfInvisible": "none",
+                  "title": "Which of your selected courses is offered by another university?",
+                  "placeholder": "Select from your study program",
+                  "searchEnabled": true,
+                  "isRequired": true
+                },
+                {
+                  "type": "text",
+                  "name": "institution",
+                  "clearIfInvisible": "none",
+                  "title": "External institution",
+                  "placeholder": "Institution name",
+                  "isRequired": true
+                },
+                {
+                  "type": "text",
+                  "name": "description_url",
+                  "clearIfInvisible": "none",
+                  "title": "Course-description link",
+                  "description": "Provide a course-catalogue or official description link for this course.",
+                  "inputType": "url",
+                  "isRequired": true
+                },
+                {
+                  "type": "comment",
+                  "name": "motivation",
+                  "clearIfInvisible": "none",
+                  "title": "Motivation for selecting this course",
+                  "rows": 3,
+                  "isRequired": true
+                },
+                {
+                  "type": "comment",
+                  "name": "non_overlap",
+                  "clearIfInvisible": "none",
+                  "title": "Explanation of non-overlap",
+                  "description": "Explain why this course does not overlap with other courses in your proposed program.",
+                  "rows": 3,
+                  "isRequired": true
                 }
               ]
-            },
-            {
-              "type": "comment",
-              "name": "external_course_motivation",
-              "visibleIf": "{external_courses} = true",
-              "title": "Motivation for selecting the external course(s)",
-              "isRequired": true,
-              "requiredIf": "{external_courses} = true"
-            },
-            {
-              "type": "comment",
-              "name": "external_course_overlap",
-              "visibleIf": "{external_courses} = true",
-              "title": "Explanation of non-overlap",
-              "description": "Explain why the external courses do not overlap with each other or with another course in the proposed program.",
-              "isRequired": true,
-              "requiredIf": "{external_courses} = true"
             }
           ]
         },

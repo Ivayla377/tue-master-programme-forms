@@ -1,5 +1,13 @@
 // Renders shared sidebar and printable-summary HTML for every programme.
 import { formatCredits } from "./credit-utils.js";
+import { EXTERNAL_REVIEW_REASON } from "./external-courses.js";
+
+const courseReviewMarkers = {
+  [EXTERNAL_REVIEW_REASON]: {
+    symbol: "*",
+    explanation: "External course requiring Examination Committee review.",
+  },
+};
 
 export function renderEctsPanel(report, subtotalRows, { hierarchical = false } = {}) {
   const state = report.hasErrors
@@ -60,16 +68,46 @@ function creditSubtotalRows(subtotals, rows, hierarchical, printable = false) {
   }
   return result;
 }
-export function renderDetailsTable(rows) {
+export function renderDetailsTable(rows, renderValue = formatText) {
   return `
     <table class="summary-table summary-table--details">
       <tbody>
         ${rows.map(([label, value]) => `
-          <tr><th scope="row">${escapeHtml(label)}</th><td>${formatText(value)}</td></tr>
+          <tr><th scope="row">${escapeHtml(label)}</th><td>${renderValue(value, label)}</td></tr>
         `).join("")}
       </tbody>
     </table>
   `;
+}
+
+export function renderExternalCourseSection({ active, declarations }) {
+  return `
+    <section class="summary-section summary-section--external-courses">
+      <h3>External university courses</h3>
+      ${declarations.length ? declarations.map((course) => `
+        <section class="summary-external-course">
+          <h4>${escapeHtml(`${course.code} ${course.title}`)}</h4>
+          ${renderDetailsTable([
+            ["University", course.institution],
+            ["Course-description link", course.url],
+            ["Motivation", course.motivation],
+            ["Explanation of non-overlap", course.nonOverlap],
+          ], (value, label) => label === "Course-description link"
+            ? `<a href="${escapeHtml(value)}">${escapeHtml(value)}</a>`
+            : formatText(value))}
+        </section>`).join("") : `
+        <p class="summary-footnote">${active
+          ? "No external course has a complete declaration."
+          : "No external university courses are included."}</p>`}
+    </section>
+  `;
+}
+
+export function courseReviewCell(course, code, title) {
+  const reviewReasons = course?.reviewReasons ?? [];
+  const symbols = reviewReasons.map((reason) => courseReviewMarkers[reason]?.symbol).join("");
+  const text = [`${code ?? ""}${symbols}`, title].filter(Boolean).join(" ");
+  return symbols ? { text, reviewReasons } : text;
 }
 
 export function graduationClusterDetails(data, choiceLookup) {
@@ -122,6 +160,8 @@ export function renderReportTable(
   if (!rows.length) {
     return `<p class="summary-footnote">${escapeHtml(emptyText)}</p>`;
   }
+  const reviewReasons = new Set(rows.flatMap(({ cells }) =>
+    cells.flatMap((cell) => cell?.reviewReasons ?? [])));
   return `
     <table class="summary-table summary-table--report${modifier ? ` ${modifier}` : ""}">
       <thead><tr>${headers.map(
@@ -131,12 +171,16 @@ export function renderReportTable(
         ${rows.map((row) => `
           <tr${row.className ? ` class="${escapeHtml(row.className)}"` : ""}>
             ${row.cells.map(
-              (cell) => `<td>${formatReportCell(cell)}</td>`,
+              (cell) => `<td>${formatReportCell(cell?.reviewReasons ? cell.text : cell)}</td>`,
             ).join("")}
           </tr>
         `).join("")}
       </tbody>
     </table>
+    ${[...reviewReasons].map((reason) => {
+      const marker = courseReviewMarkers[reason];
+      return marker ? `<p class="summary-footnote">${marker.symbol} ${marker.explanation}</p>` : "";
+    }).join("")}
   `;
 }
 
@@ -161,7 +205,7 @@ export function renderHomologationTable(courses) {
         const status = course.duplicate ? "Not counted (duplicate)"
           : course.counted === false || course.validCredits === false ? "Not counted" : "";
         return {
-          cells: [String(course.displayCode ?? course.code ?? "").toUpperCase(),
+          cells: [courseReviewCell(course, String(course.displayCode ?? course.code ?? "").toUpperCase()),
             course.title, status || formatCredits(course.credits)],
           className: status ? "summary-row--not-counted" : "",
         };
@@ -180,6 +224,23 @@ export function renderNotes(notes) {
   return visibleNotes.map(([label, value]) => `
     <div class="note-block"><h4>${escapeHtml(label)}</h4><p>${formatText(value)}</p></div>
   `).join("");
+}
+
+export function visibleReportValidations(report, current) {
+  if (!current) return report.validations;
+
+  const invalidTables = Object.entries(report.manualCourseTables ?? {})
+    .filter(([, rows]) => rows.some((row) => !row.validCredits));
+  const onlyInvalidHomologation = invalidTables.length > 0
+    && invalidTables.every(([name]) => name === "homologation_courses" || name === "bachelor_free_electives");
+  return report.validations.filter((item) => {
+    const label = item.label ?? "";
+    if (/^(?:Self-chosen )?Homologation\b/i.test(label)) {
+      const isCreditLimit = ["Homologation limit", "Homologation credits", "Homologation maximum"].includes(label);
+      return isCreditLimit && item.status === "error";
+    }
+    return !onlyInvalidHomologation || !["Manual course rows", "Manual elective rows"].includes(label);
+  });
 }
 
 export function renderValidationList(validations, emptyText = "") {
@@ -366,7 +427,8 @@ function renderSidebarSubtotal(label, value, className) {
 function renderSidebarValidations(validations) {
   return `
     <ul class="validation-list validation-list--compact">
-      ${validations.map(renderSidebarValidation).join("")}
+      ${validations.filter((validation) => validation.showInSidebar !== false)
+        .map(renderSidebarValidation).join("")}
     </ul>
   `;
 }

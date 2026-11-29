@@ -18,6 +18,8 @@ import {
   sumCountedRows,
 } from "../../shared/course-selection.js";
 import { allocateCoursesToTarget } from "../../shared/elective-allocation.js";
+import { evaluateExternalCourses, EXTERNAL_DECLARATIONS } from "../../shared/external-courses.js";
+import { programmeAcademicYear } from "../../shared/form-metadata.js";
 import { validationState } from "../../shared/validation-utils.js";
 import {
   CSE_COURSE_CREDITS,
@@ -41,9 +43,16 @@ export {
 
 export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) {
   const config = choiceLookup.cseConfig;
+  const current = programmeAcademicYear(choiceLookup) === "2026-2027";
   const rules = resolveCseRules(data, config);
   const doubleCountedCourses = [];
   const claimed = createCourseClaims(choiceLookup);
+  const unlistedCourses = [];
+  const readCourse = (code, questionName) => {
+    const course = makeCourse(code, questionName, choiceLookup, rules);
+    if (!choiceLookup.getChoice(questionName, code)) unlistedCourses.push(course);
+    return course;
+  };
   const graduationCodes = data.graduation_courses === undefined
     ? config.graduationCodes
     : selectedValues(data.graduation_courses);
@@ -61,7 +70,7 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
   })).filter((selection) => selection.code !== "");
   const foundationAssignment = new Map();
   const foundationalCourses = foundationalSelections.map((selection) => {
-    const course = makeCourse(selection.code, selection.field, choiceLookup, rules);
+    const course = readCourse(selection.code, selection.field);
     const area = config.focusAreas.find(({ value }) => value === selection.focus)?.label ?? selection.focus;
     claim(course, `Foundational courses (${area})`, claimed, doubleCountedCourses);
     foundationAssignment.set(selection.focus, course);
@@ -74,7 +83,7 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
     : "extra";
   const extraCodes = selectedValues(data[extraField] ?? data.extra);
   const extraCandidateCourses = extraCodes.map((code) =>
-    makeCourse(code, extraField, choiceLookup, rules));
+    readCourse(code, extraField));
   const extraCourses = [];
   for (const course of extraCandidateCourses) {
     if (claim(course, "Extra courses", claimed, doubleCountedCourses)) {
@@ -115,7 +124,7 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
     ...legacySpecialization.map((code) => ({ code, field: "specialization_courses" })),
   ];
   const specializationCandidateCourses = specializationSelections.map(({ code, field }) => {
-    const course = makeCourse(code, field, choiceLookup, rules);
+    const course = readCourse(code, field);
     const section = choiceLookup.getQuestion(field)?.title ?? "Specialization electives";
     claim(course, `Specialization electives (${section})`, claimed, doubleCountedCourses);
     return course;
@@ -142,7 +151,7 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
   }
 
   const seminar = data.seminar
-    ? makeCourse(data.seminar, "seminar", choiceLookup, rules)
+    ? readCourse(data.seminar, "seminar")
     : null;
   if (seminar) {
     seminar.counted = claim(seminar, "Seminar", claimed, doubleCountedCourses);
@@ -187,6 +196,7 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
     + graduationCredits;
 
   const validations = buildCseValidations({
+    current,
     foundationalSelections,
     foundationalCourses: foundationalCourses.filter((course) => course.counted),
     extraCourses,
@@ -202,6 +212,7 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
     freeSpaceTotal,
     homologationCredits,
     seminarCredits,
+    seminar,
     graduationCredits,
     totalCredits,
     freeRows,
@@ -211,10 +222,16 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
     rules,
     focusAreas: config.focusAreas,
     data,
+    usesExternalDeclarations: Boolean(choiceLookup.getQuestion(EXTERNAL_DECLARATIONS)),
   });
+  const externalCourses = evaluateExternalCourses(data, choiceLookup, claimed, [
+    ...unlistedCourses, ...extraOutsideFocus, ...graduationCourses, internshipCourse,
+  ]);
+  if (externalCourses) validations.push(...externalCourses.validations);
 
   return {
-    ...(choiceLookup.getQuestion("programme_academic_year")?.defaultValue === "2026-2027"
+    externalCourses,
+    ...(current
       ? { surveyCreditInputs: { credits_homologation: homologationCredits } } : {}),
     allocationCredits: {
       credits_specialization_excess: specializationExcessCredits,

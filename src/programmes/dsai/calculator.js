@@ -18,6 +18,8 @@ import {
   sumCourses,
 } from "../../shared/course-selection.js";
 import { isTrue } from "../../shared/credit-utils.js";
+import { evaluateExternalCourses } from "../../shared/external-courses.js";
+import { programmeAcademicYear } from "../../shared/form-metadata.js";
 import { readNumericValue } from "../../shared/survey-rules.js";
 import { validationState } from "../../shared/validation-utils.js";
 import {
@@ -48,15 +50,19 @@ export function calculateEcts(
   choiceLookup = createChoiceLookup(),
 ) {
   const rules = resolveDsaiRules(data, choiceLookup);
+  const unlistedCourses = [];
 
   function readCourse(questionName) {
-    return (value) =>
-      courseFromValue(
+    return (value) => {
+      const course = courseFromValue(
         value,
         choiceLookup,
         questionName,
         rules.standardCourseCredits,
       );
+      if (!choiceLookup.getChoice(questionName, value)) unlistedCourses.push(course);
+      return course;
+    };
   }
 
   const context = { data, choiceLookup, rules, readCourse };
@@ -148,10 +154,12 @@ export function calculateEcts(
   );
 
   const validations = buildDsaiValidations({
+    current: programmeAcademicYear(choiceLookup) === "2026-2027",
     duplicates,
     rules,
     coreTotal: core.credits,
     specializationTotal: specialization.credits,
+    specializationCount: specialization.courses.filter((course) => course.counted).length,
     specializationMajor: specialization.majorCredits,
     specializationMinor: specialization.minorCredits,
     majorCandidates: specialization.majorCandidates,
@@ -159,6 +167,7 @@ export function calculateEcts(
     minorTrajectories: specialization.minorTrajectories,
     majorClassificationState: specialization.majorClassificationState,
     seminarCredits: seminar.credits,
+    seminarCourse: seminar.course,
     freeRowsCredits: freeElectives.credits,
     freeSpaceTotal,
     homologationCredits: homologation.credits,
@@ -172,9 +181,14 @@ export function calculateEcts(
     projectCourses,
     invalidFreeRows: freeElectives.invalidRows,
   });
+  const externalCourses = evaluateExternalCourses(data, choiceLookup, claimed, [
+    ...unlistedCourses, ...graduation.courses, internship.course,
+  ]);
+  if (externalCourses) validations.push(...externalCourses.validations);
 
   return {
     rules,
+    externalCourses,
     ...(homologation.isPredefined ? { surveyCreditInputs: {
       credits_homologation: homologation.credits,
       credits_free_rows: freeElectives.credits,

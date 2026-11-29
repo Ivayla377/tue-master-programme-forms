@@ -322,6 +322,64 @@ select {
   border-radius: 4px;
 }
 
+#surveyElement .external-course-declarations {
+  --sd-base-padding: 10px;
+  --sd-base-vertical-padding: 20px;
+}
+
+#surveyElement .external-course-declarations .sd-paneldynamic__panel-wrapper > .sd-panel > .sd-panel__header {
+  width: 100%;
+  margin-inline: 0;
+  padding: 10px 0 8px;
+}
+
+#surveyElement .external-course-declarations .sd-paneldynamic__panel-wrapper > .sd-panel > .sd-panel__header::after {
+  display: none;
+}
+
+#surveyElement .external-course-declarations .sd-paneldynamic__panel-wrapper .sd-panel__title {
+  color: var(--ink);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+#surveyElement .external-course-declarations .sd-panel__title.sd-element__title--expandable {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+#surveyElement .external-course-declarations .sd-element__title-expandable-svg {
+  position: static;
+  flex: 0 0 16px;
+  margin-top: 3px;
+}
+
+#surveyElement .external-course-declarations .sd-element__title-expandable-svg use {
+  fill: currentColor;
+}
+
+#surveyElement .external-course-declarations :is(.sd-paneldynamic__buttons-container, .sd-paneldynamic__panel-footer) {
+  padding-block: 10px;
+}
+
+#surveyElement .external-course-declarations :is(.sd-paneldynamic__buttons-container > .sd-action-bar, .sd-paneldynamic__panel-footer) {
+  width: 100%;
+  margin-inline: 0;
+}
+
+#surveyElement .external-course-declarations .sd-paneldynamic__panel-footer {
+  top: auto;
+}
+
+#surveyElement .external-course-declarations .sd-paneldynamic__panel-footer .sv-action:not(.sv-action--hidden) {
+  margin-bottom: 0;
+}
+
+#surveyElement .external-course-declarations .sd-paneldynamic__panel-wrapper:has([data-name="course_ref"].sd-question--readonly) .sd-paneldynamic__panel-footer {
+  display: none;
+}
+
 #surveyElement b[style*="color: red"] {
   color: var(--error) !important;
   font-weight: 500;
@@ -941,6 +999,31 @@ body:not(.is-first-survey-page) #surveyElement .sd-root-modern > .sd-container-m
   line-height: 1.5;
 }
 
+.summary-external-course {
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+
+.summary-external-course h4 {
+  margin: 0 0 5px;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.summary-external-course th {
+  width: 32%;
+}
+
+.summary-external-course :is(th, td) {
+  line-height: 1.35;
+  vertical-align: top;
+}
+
+.summary-external-course a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .empty-state,
 .muted {
   color: var(--muted);
@@ -1113,6 +1196,23 @@ body:not(.is-first-survey-page) #surveyElement .sd-root-modern > .sd-container-m
     margin-top: 5.5mm !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .summary-section--external-courses {
+    break-inside: auto;
+  }
+
+  .summary-section--external-courses h3,
+  .summary-external-course h4 {
+    break-after: avoid;
+  }
+
+  .summary-external-course .summary-table tr {
+    break-inside: auto;
+  }
+
+  .summary-external-course .summary-table--details :is(th, td) {
+    vertical-align: top !important;
   }
 
   .summary-section .summary-table {

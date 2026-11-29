@@ -5,11 +5,14 @@ import {
   isTrue,
 } from "../../shared/credit-utils.js";
 import {
+  creditProgress,
+  electiveCreditProgress,
   exactCreditValidation,
+  homologationLimitMessage,
 } from "../../shared/validation-utils.js";
 
 export function buildCseValidations(values) {
-  const { rules } = values;
+  const { rules, current } = values;
   const validations = [
     {
       label: "Foundational courses",
@@ -37,15 +40,22 @@ export function buildCseValidations(values) {
           ? `${values.extraOutsideFocus.map((course) => course.label).join(", ")} is outside the selected focus area.`
           : `${values.extraCourses.length}/${rules.extraCourseCount} selected from ${focusLabel(values.extraFocus, values.focusAreas)}.`,
     },
-    exactCreditValidation(
+    creditRequirement(current,
       "Specialization electives",
       values.specializationCredits,
       rules.specializationTarget,
       values.specializationExcessCredits > 0
         ? `${formatCredits(rules.specializationTarget, "credits")} allocated to specialization. Additional specialization courses (${formatCredits(values.specializationExcessCredits, "credits")}) count towards the free-elective space.`
         : `Specialization courses and the optional internship total exactly ${formatCredits(rules.specializationTarget, "credits")}.`,
+      electiveCreditProgress(
+        values.specializationCredits + values.specializationExcessCredits,
+        rules.specializationTarget,
+        values.specializationExcessCredits,
+      ) + (values.specializationExcessCredits > 0
+        && values.specializationCredits !== rules.specializationTarget
+        ? ` ${formatCredits(values.specializationCredits)} are allocated to specialization.` : ""),
     ),
-    exactCreditValidation(
+    creditRequirement(current,
       "Free elective space",
       values.freeSpaceTotal,
       rules.freeElectiveSpaceTarget,
@@ -53,13 +63,14 @@ export function buildCseValidations(values) {
     ),
     {
       label: "Seminar",
-      status: values.seminarCredits === rules.seminarCredits ? "success" : "error",
+      status: values.seminarCredits === rules.seminarCredits
+        && (!current || Boolean(values.seminar?.title)) ? "success" : "error",
       detail:
-        values.seminarCredits === rules.seminarCredits
+        current ? seminarDetail(values) : values.seminarCredits === rules.seminarCredits
           ? `One seminar worth ${formatCredits(rules.seminarCredits, "credits")} selected.`
           : `Select one seminar worth ${formatCredits(rules.seminarCredits, "credits")}.`,
     },
-    exactCreditValidation(
+    creditRequirement(current,
       "Graduation project",
       values.graduationCredits,
       rules.graduationCredits,
@@ -69,7 +80,8 @@ export function buildCseValidations(values) {
       label: "Total credits",
       status: values.totalCredits >= rules.programmeTarget ? "success" : "error",
       detail:
-        `${formatCredits(values.totalCredits)} / at least ${formatCredits(rules.programmeTarget)}`,
+        current ? creditProgress(values.totalCredits, rules.programmeTarget, "at least")
+          : `${formatCredits(values.totalCredits)} / at least ${formatCredits(rules.programmeTarget)}`,
     },
   ];
 
@@ -79,7 +91,7 @@ export function buildCseValidations(values) {
     validations.push({
       label: "Homologation limit",
       status: "error",
-      detail: `Homologation exceeds the maximum of ${formatCredits(rules.homologationMaximumCredits, "credits")}.`,
+      detail: homologationLimitMessage(rules.homologationMaximumCredits),
     });
   }
 
@@ -102,13 +114,14 @@ export function buildCseValidations(values) {
     validations.push({
       label: "Homologation rows",
       status: "error",
+      ...(current && values.invalidHomologationRows.length === 0 ? { showInSidebar: false } : {}),
       detail:
         "Complete each homologation row, or turn homologation off when none is included.",
     });
   }
 
   if (
-    isTrue(values.data.external_courses)
+    !values.usesExternalDeclarations && isTrue(values.data.external_courses)
     && ![
       values.data.external_course_institutions,
       values.data.external_course_links,
@@ -131,12 +144,13 @@ export function buildCseValidations(values) {
     validations.push({
       label: "Homologation motivation",
       status: "error",
+      ...(current ? { showInSidebar: false } : {}),
       detail:
         "Add a motivation for self-chosen homologation courses.",
     });
   }
 
-  if (values.internshipSelected) {
+  if (!current && values.internshipSelected) {
     validations.push({
       label: "Internship",
       status: "success",
@@ -146,6 +160,23 @@ export function buildCseValidations(values) {
   }
 
   return validations;
+}
+
+function creditRequirement(current, label, credits, target, legacyDetail, detail) {
+  if (!current) return exactCreditValidation(label, credits, target, legacyDetail);
+  return {
+    label,
+    status: credits === target ? "success" : "error",
+    detail: detail ?? creditProgress(credits, target),
+  };
+}
+
+function seminarDetail({ seminar, seminarCredits, rules }) {
+  if (seminar?.title && seminarCredits === rules.seminarCredits) {
+    return `${seminar.displayCode} ${seminar.title}`;
+  }
+  const progress = creditProgress(seminarCredits, rules.seminarCredits);
+  return seminar && !seminar.title ? `${progress}. Select a seminar from the course list.` : progress;
 }
 
 function focusLabel(value, focusAreas) {

@@ -1,13 +1,15 @@
 // Builds ES-specific academic validation results from calculated programme data.
 import { duplicateCourseValidations } from "../../shared/course-selection.js";
 import { formatCredits } from "../../shared/credit-utils.js";
+import { creditProgress, electiveCreditProgress, homologationLimitMessage } from "../../shared/validation-utils.js";
 
 export function buildEsValidations(values) {
   const { rules, route, sectionLabels } = values;
+  const current = values.academicYear === "2026-2027";
   const { electiveKind } = sectionLabels;
   const externalCourseCodes = values.externalCourseDisplayCodes.join(", ");
   const validations = [
-    ...(values.academicYear === "2026-2027" && values.routeSelectionValid ? [{
+    ...(current && values.routeSelectionValid ? [{
       label: "Study track",
       status: "success",
       detail: route.label,
@@ -15,26 +17,35 @@ export function buildEsValidations(values) {
     {
       label: sectionLabels.mandatory,
       status: values.flags.commonMandatoryComplete ? "success" : "error",
-      detail: values.flags.commonMandatoryComplete
+      detail: current && (route.usesStreams || !values.flags.commonMandatoryComplete)
+        ? creditProgress(values.commonMandatory, rules.commonMandatoryCredits)
+        : values.flags.commonMandatoryComplete
         ? `The ${values.commonMandatoryCount} fixed courses total ${formatCredits(rules.commonMandatoryCredits, "credits")}.`
         : `The fixed courses must total ${formatCredits(rules.commonMandatoryCredits, "credits")}.`,
     },
     ...(route.usesStreams ? [{
       label: sectionLabels.selection,
       status: values.flags.hasExactlyOneStream ? "success" : "error",
-      detail: values.flags.hasExactlyOneStream
+      detail: current
+        ? values.flags.hasExactlyOneStream
+          ? `Selected specialization: ${values.stream.label}`
+          : "Select one specialization."
+        : values.flags.hasExactlyOneStream
         ? `One ${electiveKind} selected: ${values.stream.label}.`
         : `Please select one of the ${values.streamCount} ES ${electiveKind}s.`,
     },
     {
       label: sectionLabels.specializationMandatory,
       status: values.flags.streamMandatoryComplete ? "success" : "error",
-      detail: `${formatCredits(values.streamMandatory)} / exactly ${formatCredits(rules.streamMandatoryCredits)} derived from the selected ${electiveKind}.`,
+      ...(current && !values.stream ? { showInSidebar: false } : {}),
+      detail: current ? creditProgress(values.streamMandatory, rules.streamMandatoryCredits)
+        : `${formatCredits(values.streamMandatory)} / exactly ${formatCredits(rules.streamMandatoryCredits)} derived from the selected ${electiveKind}.`,
     }] : []),
     {
       label: sectionLabels.electives,
       status: values.flags.streamElectiveTargetMet ? "success" : "error",
-      detail: values.streamElectivesExcess > 0
+      detail: current ? electiveCreditProgress(values.streamElectivesSelected, rules.streamElectiveTarget, values.streamElectivesExcess)
+        : values.streamElectivesExcess > 0
         ? `${formatCredits(rules.streamElectiveTarget, "credits")} fill the ${electiveKind}-elective requirement; the additional ${formatCredits(values.streamElectivesExcess, "credits")} count in free-elective space.`
         : `${formatCredits(values.streamElectivesSelected)} / ${formatCredits(rules.streamElectiveTarget)} from the ${electiveKind} electives list.`,
     },
@@ -43,31 +54,39 @@ export function buildEsValidations(values) {
       values.freeElectiveSpace,
       rules.freeElectiveSpaceTarget,
       `Additional ${electiveKind} electives, other free electives, homologation and internship together fill ${formatCredits(rules.freeElectiveSpaceTarget, "credits")}.`,
+      current,
     ),
     {
       label: "Preparation project",
       status: values.flags.preparationProjectValid ? "success" : "error",
-      detail: values.flags.preparationProjectValid
+      detail: current ? projectDetail(values.graduation.preparationProject,
+        values.preparationProjectCredits, rules.preparationProjectCredits, values.graduation.preparationDetail)
+        : values.flags.preparationProjectValid
         ? `${values.graduation.preparationProject.displayCode} contributes ${formatCredits(values.graduation.preparationProject.credits, "credits")}.`
         : values.graduation.preparationDetail,
     },
     {
       label: "Graduation project",
       status: values.flags.graduationProjectValid ? "success" : "error",
-      detail: values.flags.graduationProjectValid
+      detail: current ? projectDetail(values.graduation.graduationProject,
+        values.graduationProjectCredits, rules.graduationProjectCredits, values.graduation.graduationDetail)
+        : values.flags.graduationProjectValid
         ? `${values.graduation.graduationProject.displayCode} contributes ${formatCredits(values.graduation.graduationProject.credits, "credits")}.`
         : values.graduation.graduationDetail,
     },
     {
       label: "Graduation phase",
       status: values.flags.graduationPhaseComplete ? "success" : "error",
-      detail: `${formatCredits(values.graduationPhase)} / exactly ${formatCredits(rules.graduationPhaseCredits)}.`,
+      detail: current ? creditProgress(values.graduationPhase, rules.graduationPhaseCredits)
+        : `${formatCredits(values.graduationPhase)} / exactly ${formatCredits(rules.graduationPhaseCredits)}.`,
     },
     targetWithOverWarning(
       "Total credits",
       values.total,
       rules.programmeTarget,
       `The program totals exactly ${formatCredits(rules.programmeTarget, "credits")}.`,
+      current,
+      "at least",
     ),
     {
       label: "Course incompatibilities",
@@ -95,6 +114,7 @@ export function buildEsValidations(values) {
     {
       label: "Homologation courses",
       status: !values.homologationActive || values.validHomologationCount > 0 ? "success" : "error",
+      ...(current && values.validHomologationCount === 0 ? { showInSidebar: false } : {}),
       detail: values.homologationActive
         ? values.validHomologationCount > 0
           ? `${values.validHomologationCount} valid homologation course row(s) entered.`
@@ -104,7 +124,10 @@ export function buildEsValidations(values) {
     {
       label: "Homologation maximum",
       status: values.flags.homologationWithinLimit ? "success" : "error",
-      detail: `${formatCredits(values.homologationCredits)} / maximum ${formatCredits(rules.homologationMaximum)} of bachelor/homologation courses.`,
+      detail: current ? (values.flags.homologationWithinLimit
+        ? creditProgress(values.homologationCredits, rules.homologationMaximum, "maximum")
+        : homologationLimitMessage(rules.homologationMaximum))
+        : `${formatCredits(values.homologationCredits)} / maximum ${formatCredits(rules.homologationMaximum)} of bachelor/homologation courses.`,
     },
     {
       label: "Self-chosen homologation choice",
@@ -124,6 +147,7 @@ export function buildEsValidations(values) {
         && (values.selfChosenCount === 0 || !values.homologationMotivationPresent)
         ? "error"
         : "success",
+      ...(current ? { showInSidebar: false } : {}),
       detail: values.selfChosenActive
         ? values.selfChosenCount === 0
           ? "Enter at least one complete self-chosen bachelor course row."
@@ -134,14 +158,17 @@ export function buildEsValidations(values) {
     },
     {
       label: "Internship selection",
-      status: values.internshipAnswered ? "success" : "error",
+      status: values.internshipAnswered && (!current || values.flags.internshipValid) ? "success" : "error",
+      ...(current && !values.internshipAnswered ? { showInSidebar: false } : {}),
       detail: !values.internshipAnswered
         ? "Indicate whether an internship is included."
+        : current && !values.flags.internshipValid
+          ? "The fixed internship course is missing from the ES form definition."
         : values.internship.selected
         ? `The internship contributes ${formatCredits(values.internship.credits, "credits")} inside free-elective space.`
         : "No internship selected.",
     },
-    {
+    ...(!values.externalCourses ? [{
       label: "External course information",
       status: values.externalAnswered
         && values.externalDeclarationConsistent
@@ -157,7 +184,7 @@ export function buildEsValidations(values) {
           ? "A university, course-description link, selection motivation and non-overlap explanation were provided."
           : "External courses require the university, a course-description link, selection motivation and non-overlap explanation."
         : "No external-university courses declared.",
-    },
+    }] : values.externalCourses.validations),
   ];
 
   if (values.invalidStreamElectiveCourses.length > 0) {
@@ -194,7 +221,7 @@ export function buildEsValidations(values) {
     });
   }
 
-  if (values.externalEvidenceRequired) {
+  if (!values.externalCourses && values.externalEvidenceRequired) {
     validations.push({
       label: "External course academic review",
       status: "warning",
@@ -202,8 +229,8 @@ export function buildEsValidations(values) {
     });
   }
 
-  if (values.streamElectiveCourses.some((item) =>
-    values.externalCourseCodes.has(item.code))) {
+  if (values.externalCourses ? values.externalCoursePresent
+    : values.streamElectiveCourses.some((item) => values.externalCourseCodes.has(item.code))) {
     validations.push({
       label: "University of Twente secondary enrollment",
       status: "warning",
@@ -240,7 +267,19 @@ export function buildEsValidations(values) {
 }
 
 
-function targetWithOverWarning(label, value, target, successDetail) {
+function projectDetail(course, credits, target, missingDetail) {
+  const progress = creditProgress(credits, target);
+  return course ? progress : `${progress}. ${missingDetail}`;
+}
+
+function targetWithOverWarning(label, value, target, successDetail, current, qualifier) {
+  if (current) {
+    return {
+      label,
+      status: value < target ? "error" : value > target ? "warning" : "success",
+      detail: creditProgress(value, target, qualifier),
+    };
+  }
   if (value < target) {
     return { label, status: "error", detail: `${formatCredits(value)} / ${formatCredits(target)}` };
   }

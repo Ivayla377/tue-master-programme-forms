@@ -6,6 +6,7 @@ import "survey-js-ui";
 
 import "../styles.scss";
 import { enableUnicodePropertyPatterns, syncCourseCreditDisplays } from "./survey-rules.js";
+import { configureExternalCourseSurvey } from "./external-course-survey.js";
 
 const SUMMARY_QUESTION_NAME = "program_summary_html";
 const REPORTING_PAGE_NAME = "reporting";
@@ -37,6 +38,7 @@ export function mountProgramForm(config) {
   const survey = new Model(surveyJson);
   enableUnicodePropertyPatterns(survey);
   config.configureSurvey?.(survey, choiceLookup);
+  const syncExternalCourses = configureExternalCourseSurvey(survey, (message) => window.confirm(message));
 
   survey.applyTheme(surveyTheme);
   applyPageLabels(labels);
@@ -57,7 +59,11 @@ export function mountProgramForm(config) {
     isSyncing = true;
     try {
       config.beforeCalculate?.(survey, choiceLookup);
-      const report = config.calculateReport(survey.data, choiceLookup);
+      let report = config.calculateReport(survey.data, choiceLookup);
+      if (syncExternalCourses?.(report.externalCourses)) {
+        report = config.calculateReport(survey.data, choiceLookup);
+        syncExternalCourses(report.externalCourses);
+      }
       config.afterCalculate?.(survey, report);
       if (labels.versionNotice) {
         report.validations.unshift({

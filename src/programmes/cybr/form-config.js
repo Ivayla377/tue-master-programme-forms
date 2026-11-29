@@ -36,6 +36,12 @@ export function createCybrChoiceLookup(surveyJson = surveySource) {
 }
 
 export function buildCybrFormConfig(surveyJson, lookup) {
+  const separateMcsAllocation = surveyJson.calculatedValues?.some(
+    ({ name }) => name === "mcs_elective_credits_required",
+  ) ?? false;
+  const ruleFields = separateMcsAllocation
+    ? { ...CYBR_RULE_FIELD_NAMES, graduationCredits: "rule_graduation_credits" }
+    : CYBR_RULE_FIELD_NAMES;
   const courseQuestionNames = [
     CYBR_QUESTION_NAMES.mandatory,
     CYBR_QUESTION_NAMES.graduation,
@@ -45,15 +51,14 @@ export function buildCybrFormConfig(surveyJson, lookup) {
   ];
 
   return Object.freeze({
-    separateMcsAllocation: surveyJson.calculatedValues?.some(
-      ({ name }) => name === "mcs_elective_credits_required",
-    ) ?? false,
+    separateMcsAllocation,
+    ruleFields,
     hasVariableMcsCredits: new Set(lookup.getChoices(
       CYBR_QUESTION_NAMES.mcsElectives,
     ).map(({ credits }) => credits)).size > 1,
     rules: Object.freeze(readNumericRulesFromSurvey(
       surveyJson,
-      CYBR_RULE_FIELD_NAMES,
+      ruleFields,
       "CYBR form",
     )),
     courseCatalog: Object.freeze(buildCourseCatalog(
@@ -82,7 +87,7 @@ export function buildCybrFormConfig(surveyJson, lookup) {
 }
 
 export function resolveCybrRules(data, config = DEFAULT_CYBR_CONFIG) {
-  return resolveNumericRules(data, config.rules, CYBR_RULE_FIELD_NAMES);
+  return resolveNumericRules(data, config.rules, config.ruleFields ?? CYBR_RULE_FIELD_NAMES);
 }
 
 function buildCourseCatalog(lookup, questionNames) {

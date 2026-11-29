@@ -18,6 +18,8 @@ import {
   parseCreditValue,
   renderCreditSubtotalTable,
   renderDetailsTable,
+  renderExternalCourseSection,
+  courseReviewCell,
   renderEctsPanel as renderSharedEctsPanel,
   renderHomologationTable,
   selfChosenHomologationLabels,
@@ -25,6 +27,7 @@ import {
   renderReportTable,
   renderValidationList,
   validationStatus,
+  visibleReportValidations,
 } from "../../shared/summary-rendering.js";
 
 const PANEL_SUBTOTAL_ROWS = [
@@ -91,7 +94,7 @@ const SIDEBAR_EXCEPTION_LABELS = new Set([
 
 export function renderCybrEctsPanel(report) {
   const hierarchical = report.separateMcsAllocation === true;
-  const validations = selectCybrSidebarValidations(report.validations, hierarchical);
+  const validations = selectCybrSidebarValidations(visibleReportValidations(report, hierarchical), hierarchical);
   return renderSharedEctsPanel(
     {
       ...report,
@@ -108,6 +111,7 @@ export function renderCybrEctsPanel(report) {
 export function selectCybrSidebarValidations(validations, hierarchical = false) {
   return asArray(validations).filter((validation) => {
     const label = String(asRecord(validation).label ?? "");
+    if (hierarchical && label === "External course information") return validationStatus(validation) === "error";
     if (SIDEBAR_ALWAYS_VISIBLE.has(label) || (hierarchical && label === "Mandatory components")) return true;
     if (!SIDEBAR_EXCEPTION_LABELS.has(label)) return false;
     return validationStatus(validation) !== "success";
@@ -248,20 +252,22 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
         ${internshipDetails}
       </section>`}
 
-      <section class="summary-section">
-        <h3>External university courses</h3>
-        ${renderDetailsTable([
-          ["External university courses declared", yesNo(safeData.external_courses)],
-          ...(externalActive
-            ? [
-                ["University / institution", safeData.external_course_institutions],
-                ["Course-description links", safeData.external_course_links],
-                ["Motivation for selection", safeData.external_course_motivation],
-                ["Explanation of non-overlap", safeData.external_course_overlap],
-              ]
-            : []),
-        ])}
-      </section>
+      ${report.externalCourses ? renderExternalCourseSection(report.externalCourses) : `
+        <section class="summary-section">
+          <h3>External university courses</h3>
+          ${renderDetailsTable([
+            ["External university courses declared", yesNo(safeData.external_courses)],
+            ...(externalActive
+              ? [
+                  ["University / institution", safeData.external_course_institutions],
+                  ["Course-description links", safeData.external_course_links],
+                  ["Motivation for selection", safeData.external_course_motivation],
+                  ["Explanation of non-overlap", safeData.external_course_overlap],
+                ]
+              : []),
+          ])}
+        </section>
+      `}
 
       ${selected.duplicates.length > 0
         ? `<section class="summary-section summary-section--allow-break">
@@ -310,7 +316,10 @@ export function renderCybrSummary(report, data, choiceLookup, labels = {}) {
       <section class="summary-section summary-section--allow-break">
         <h3>Validation results</h3>
         ${renderValidationList(
-          compactCybrSummaryValidations(safeReport.validations, hierarchical),
+          compactCybrSummaryValidations(
+            visibleReportValidations(safeReport, hierarchical),
+            hierarchical,
+          ),
           "No validation results were reported.",
         )}
       </section>
@@ -409,7 +418,7 @@ function renderCourseTable(
 
 function courseRow(course, className = "") {
   return {
-    cells: [courseCode(course), courseTitle(course), courseCredits(course)],
+    cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
     className,
   };
 }
@@ -418,7 +427,7 @@ function typedCourseRow(type, course, className = "") {
   return {
     cells: [
       type,
-      courseCode(course),
+      courseReviewCell(course, courseCode(course)),
       courseTitle(course),
       courseCredits(course),
     ],
@@ -430,7 +439,7 @@ function manualRows(type, rows, includeLink = false) {
   return asArray(rows).map((row) => ({
     cells: [
       type,
-      courseCode(row),
+      courseReviewCell(row, courseCode(row)),
       includeLink && hasText(asRecord(row).masterCourse)
         ? `${courseTitle(row, "Not entered")} (prepares for ${displayText(asRecord(row).masterCourse)})`
         : courseTitle(row, "Not entered"),

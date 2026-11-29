@@ -1,5 +1,25 @@
 // Summarizes validation states and builds shared minimum-credit validation results.
 import { formatCredits } from "./credit-utils.js";
+import { roundCredits } from "./course-selection.js";
+
+export function homologationLimitMessage(maximum) {
+  return `Homologation exceeds the maximum of ${formatCredits(maximum, "credits")}.`;
+}
+
+export function creditProgress(selected, required, qualifier = "") {
+  return `${validationCredits(selected)} / ${qualifier ? qualifier + " " : ""}${validationCredits(required)}`;
+}
+
+export function electiveCreditProgress(selected, required, excess, qualifier) {
+  const progress = creditProgress(selected, required, qualifier);
+  return excess > 0
+    ? `${progress}. Additional ${validationCredits(excess)} count towards the free-elective space.`
+    : progress;
+}
+
+function validationCredits(value) {
+  return `${roundCredits(Number(value) || 0)} ECTS`;
+}
 
 export function exactCreditValidation(label, value, target, successDetail) {
   return {

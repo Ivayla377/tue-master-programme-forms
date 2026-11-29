@@ -18,6 +18,7 @@ import {
   sumCourses,
 } from "../../shared/course-selection.js";
 import { allocateCoursesToTarget, allocateCreditsToTarget } from "../../shared/elective-allocation.js";
+import { evaluateExternalCourses } from "../../shared/external-courses.js";
 import { readNumericValue } from "../../shared/survey-rules.js";
 import { validationState } from "../../shared/validation-utils.js";
 import {
@@ -260,8 +261,10 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
     separateMcsAllocation,
     mandatory,
     cybrElectives: cybrElectivesSelected,
+    cybrElectivesExcess,
     cybrElectiveCount,
     mcsElectives,
+    mcsElectivesExcess: mcsAllocation.excessCredits,
     freeElectiveSpace,
     total,
     homologationCourses,
@@ -286,7 +289,13 @@ export function calculateCybr(data = {}, choiceLookup = createCybrChoiceLookup()
     homologation_course_credits: homologationCourses,
   } : null;
 
+  const externalCourses = evaluateExternalCourses(data, choiceLookup, claimed, [
+    ...graduation.courses, internship.course,
+  ]);
+  if (externalCourses) validations.push(...externalCourses.validations);
+
   return {
+    externalCourses,
     separateMcsAllocation,
     rules,
     ...(surveyCreditInputs

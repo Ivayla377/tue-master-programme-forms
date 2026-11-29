@@ -1,7 +1,7 @@
 // Builds CYBR-specific academic validation results from calculated programme data.
 import { duplicateCourseValidations } from "../../shared/course-selection.js";
 import { formatCredits } from "../../shared/credit-utils.js";
-import { minimumCreditValidation } from "../../shared/validation-utils.js";
+import { creditProgress, electiveCreditProgress, homologationLimitMessage } from "../../shared/validation-utils.js";
 export { resolveCybrRules } from "./form-config.js";
 
 export function buildCybrValidations(values) {
@@ -12,24 +12,23 @@ export function buildCybrValidations(values) {
       status: values.flags.mandatoryComponentsComplete ? "success" : "error",
       detail: creditProgress(values.mandatory, rules.mandatoryCredits),
     },
-    minimumCreditValidation(
-      "Cybersecurity electives",
-      values.cybrElectives,
-      rules.cybrElectiveMinimum,
-      creditProgress(rules.cybrElectiveMinimum, rules.cybrElectiveMinimum),
-    ),
-    minimumCreditValidation(
-      "IAM/CSE courses",
-      values.mcsElectives,
-      rules.mcsMinimum,
-      creditProgress(rules.mcsMinimum, rules.mcsMinimum),
-    ),
-    minimumCreditValidation(
-      "Free-elective space",
-      values.freeElectiveSpace,
-      rules.freeElectiveSpaceMinimum,
-      creditProgress(values.freeElectiveSpace, rules.freeElectiveSpaceMinimum),
-    ),
+    {
+      label: "Cybersecurity electives",
+      status: values.flags.cybrElectiveMinimumMet ? "success" : "error",
+      detail: electiveCreditProgress(
+        values.cybrElectives, rules.cybrElectiveMinimum, values.cybrElectivesExcess, "at least",
+      ),
+    },
+    {
+      label: "IAM/CSE courses",
+      status: values.flags.mcsMinimumMet ? "success" : "error",
+      detail: electiveCreditProgress(values.mcsElectives, rules.mcsMinimum, values.mcsElectivesExcess),
+    },
+    {
+      label: "Free-elective space",
+      status: values.flags.freeElectiveSpaceMinimumMet ? "success" : "error",
+      detail: creditProgress(values.freeElectiveSpace, rules.freeElectiveSpaceMinimum),
+    },
   ] : [
     {
       label: "Mandatory components",
@@ -81,7 +80,10 @@ export function buildCybrValidations(values) {
           ? "success"
           : "error",
       detail:
-        values.homologation === 0
+        separateMcsAllocation ? (values.flags.homologationWithinLimit
+          ? creditProgress(values.homologation, rules.homologationMaximum, "maximum")
+          : homologationLimitMessage(rules.homologationMaximum))
+          : values.homologation === 0
           ? "No homologation credits included."
           : `${formatCredits(values.homologation)} / maximum `
             + `${formatCredits(values.rules.homologationMaximum)}.`,
@@ -92,6 +94,7 @@ export function buildCybrValidations(values) {
     validations.push({
       label: "Homologation courses",
       status: "error",
+      ...(separateMcsAllocation ? { showInSidebar: false } : {}),
       detail:
         "Add the included homologation courses or answer No to homologation.",
     });
@@ -101,6 +104,7 @@ export function buildCybrValidations(values) {
     validations.push({
       label: separateMcsAllocation ? "Other IAM/CSE courses" : "Other M&CS courses",
       status: "error",
+      ...(separateMcsAllocation ? { showInSidebar: false } : {}),
       detail: separateMcsAllocation
         ? "Add the other IAM/CSE course details or answer No to this question."
         : "Add the other M&CS course details or answer No to this question.",
@@ -152,18 +156,19 @@ export function buildCybrValidations(values) {
   return validations;
 }
 
-function creditProgress(credits, target) {
-  return `${formatCredits(credits)} / ${formatCredits(target)}.`;
-}
-
 function totalValidation(total, programmeTarget, separateMcsAllocation) {
+  if (separateMcsAllocation) {
+    return {
+      label: "Total credits",
+      status: total < programmeTarget ? "error" : total > programmeTarget ? "warning" : "success",
+      detail: creditProgress(total, programmeTarget, "at least"),
+    };
+  }
   if (total < programmeTarget) {
     return {
       label: "Total credits",
       status: "error",
-      detail: separateMcsAllocation
-        ? creditProgress(total, programmeTarget)
-        : `${formatCredits(total)} / at least ${formatCredits(programmeTarget)}.`,
+      detail: `${formatCredits(total)} / at least ${formatCredits(programmeTarget)}.`,
     };
   }
   if (total > programmeTarget) {
@@ -178,8 +183,6 @@ function totalValidation(total, programmeTarget, separateMcsAllocation) {
   return {
     label: "Total credits",
     status: "success",
-    detail: separateMcsAllocation
-      ? creditProgress(total, programmeTarget)
-      : `${formatCredits(total, "credits")} selected.`,
+    detail: `${formatCredits(total, "credits")} selected.`,
   };
 }

@@ -19,6 +19,8 @@ import {
   parseCreditValue,
   renderCreditSubtotalTable,
   renderDetailsTable,
+  renderExternalCourseSection,
+  courseReviewCell,
   renderEctsPanel as renderSharedEctsPanel,
   renderHomologationTable,
   selfChosenHomologationLabels,
@@ -26,6 +28,7 @@ import {
   renderReportTable,
   renderValidationList,
   validationStatus,
+  visibleReportValidations,
 } from "../../shared/summary-rendering.js";
 import {
   DEFAULT_ES_CONFIG,
@@ -116,7 +119,7 @@ export function renderEsEctsPanel(report, labels = {}) {
   const safeReport = normalizeReport(report);
   const academicYear = labels.year ?? safeReport.academicYear;
   const hierarchical = academicYear === "2026-2027";
-  const validations = selectEsSidebarValidations(safeReport.validations);
+  const validations = selectEsSidebarValidations(visibleReportValidations(safeReport, hierarchical), hierarchical);
   return renderSharedEctsPanel(
     {
       ...safeReport,
@@ -155,13 +158,22 @@ const SIDEBAR_EXCEPTION_ONLY = new Set([
   "Seminar scheduling",
 ]);
 
-export function selectEsSidebarValidations(validations) {
+const GRADUATION_LABELS = new Set(["Preparation project", "Graduation project", "Graduation phase"]);
+const CURRENT_SIDEBAR_ERROR_ONLY = new Set([
+  "Common mandatory courses",
+  "Edge Intelligence mandatory courses",
+  "Manual elective rows",
+  "Internship selection",
+  "External course information",
+]);
+
+export function selectEsSidebarValidations(validations, current = false) {
   const items = asArray(validations);
   const homologationErrors = items.filter((validation) => {
     const label = String(asRecord(validation).label ?? "");
     return validationStatus(validation) === "error"
-      && !label.endsWith("choice")
-      && (label.startsWith("Homologation") || label.startsWith("Self-chosen homologation"));
+      && (current ? label === "Homologation maximum" : !label.endsWith("choice")
+        && (label.startsWith("Homologation") || label.startsWith("Self-chosen homologation")));
   });
 
   const visible = items.filter((validation) => {
@@ -170,7 +182,9 @@ export function selectEsSidebarValidations(validations) {
       return false;
     }
     if (SIDEBAR_ALWAYS_VISIBLE.has(label)) return true;
-    if (SIDEBAR_ERROR_ONLY.has(label)) return validationStatus(validation) === "error";
+    if (SIDEBAR_ERROR_ONLY.has(label) || (current && CURRENT_SIDEBAR_ERROR_ONLY.has(label))) {
+      return validationStatus(validation) === "error";
+    }
     return SIDEBAR_EXCEPTION_ONLY.has(label);
   });
 
@@ -181,6 +195,12 @@ export function selectEsSidebarValidations(validations) {
       detail: [...new Set(homologationErrors.map((validation) =>
         String(asRecord(validation).detail ?? "").trim()).filter(Boolean))].join(" "),
     });
+  }
+  if (current) {
+    const graduation = items.filter((item) => GRADUATION_LABELS.has(item.label));
+    if (graduation.some((item) => validationStatus(item) === "error")) {
+      visible.push(compactGraduationValidation(graduation, { current }));
+    }
   }
 
   return visible;
@@ -212,14 +232,14 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
   );
   const streamElectiveRows = [
     ...selected.requiredStreamElectiveCourses.map((course) => ({
-      cells: [courseCode(course), courseTitle(course), courseCredits(course)],
+      cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
     })),
     ...selected.invalidStreamElectiveCourses.map((course) => ({
-      cells: [courseCode(course), courseTitle(course), courseCredits(course)],
+      cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
       className: "summary-row--not-counted",
     })),
     ...selected.staleStreamElectiveCourses.map((course) => ({
-      cells: [courseCode(course), courseTitle(course), courseCredits(course)],
+      cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
       className: "summary-row--not-counted",
     })),
   ];
@@ -240,7 +260,7 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
     ...selected.excessStreamElectiveCourses.map((course) => ({
       cells: [
         sectionLabels.additionalElective,
-        courseCode(course),
+        courseReviewCell(course, courseCode(course)),
         courseTitle(course),
         courseCredits(course),
       ],
@@ -375,9 +395,9 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
         ${renderReportTable(
           ["Component", "Course code", "Course title", "Credits"],
           [
-            ...preparationCourses.map((course) => ({ cells: ["Preparation graduation project", courseCode(course), courseTitle(course), courseCredits(course)] })),
-            ...graduationCourses.map((course) => ({ cells: ["Graduation project", courseCode(course), courseTitle(course), courseCredits(course)] })),
-            ...selected.additionalGraduationCourses.map((course) => ({ cells: ["Mandatory graduation course", courseCode(course), courseTitle(course), courseCredits(course)] })),
+            ...preparationCourses.map((course) => ({ cells: ["Preparation graduation project", courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)] })),
+            ...graduationCourses.map((course) => ({ cells: ["Graduation project", courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)] })),
+            ...selected.additionalGraduationCourses.map((course) => ({ cells: ["Mandatory graduation course", courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)] })),
           ],
           "No valid fixed graduation courses were reported.",
           "summary-table--course-data summary-table--completion",
@@ -385,23 +405,25 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
         ${renderInvalidGraduationSelections(selected.invalidGraduationSelections)}
       </section>
 
-      <section class="summary-section">
-        <h3>External university courses</h3>
-        ${renderDetailsTable([
-          ["External university courses declared", yesNo(safeData.external_courses)],
-          ...(selectedExternalCourse
-            ? [[`External-course evidence required by selected ${externalCourseDisplayCodes}`, "Yes"]]
-            : []),
-          ...(externalDetailsActive
-            ? [
-                ["University / institution", safeData.external_course_institutions],
-                ["Course-description links", safeData.external_course_links],
-                ["Motivation for selection", safeData.external_course_motivation],
-                ["Explanation of non-overlap", safeData.external_course_overlap],
-              ]
-            : []),
-        ])}
-      </section>
+      ${report.externalCourses ? renderExternalCourseSection(report.externalCourses) : `
+        <section class="summary-section">
+          <h3>External university courses</h3>
+          ${renderDetailsTable([
+            ["External university courses declared", yesNo(safeData.external_courses)],
+            ...(selectedExternalCourse
+              ? [[`External-course evidence required by selected ${externalCourseDisplayCodes}`, "Yes"]]
+              : []),
+            ...(externalDetailsActive
+              ? [
+                  ["University / institution", safeData.external_course_institutions],
+                  ["Course-description links", safeData.external_course_links],
+                  ["Motivation for selection", safeData.external_course_motivation],
+                  ["Explanation of non-overlap", safeData.external_course_overlap],
+                ]
+              : []),
+          ])}
+        </section>
+      `}
 
       <section class="summary-section">
         <h3>Changes, motivations and notes</h3>
@@ -422,10 +444,11 @@ export function renderEsSummary(report, data, choiceLookup, labels = {}) {
 
       <section class="summary-section summary-section--allow-break">
         <h3>Validation results</h3>
-        ${renderValidationList(compactEsSummaryValidations(safeReport.validations, {
+        ${renderValidationList(compactEsSummaryValidations(visibleReportValidations(safeReport, current), {
+          current,
           hasHomologation: hasHomologationCourses,
           hasSelfChosenHomologation: hasSelfChosenHomologationCourses,
-          hasExternalCourses: externalDetailsActive,
+          hasExternalCourses: report.externalCourses?.active ?? externalDetailsActive,
           graduationCredits: config.rules.graduationPhaseCredits,
           homologationMaximum: config.rules.homologationMaximum,
         }), "No validation results were reported.")}
@@ -458,19 +481,16 @@ export function compactEsSummaryValidations(validations, options = {}) {
       selfChosen.push(validation);
     } else if (label.startsWith("Homologation")) {
       homologation.push(validation);
-    } else if ([
-      "Preparation project",
-      "Graduation project",
-      "Graduation phase",
-    ].includes(label)) {
+    } else if (GRADUATION_LABELS.has(label)) {
       graduation.push(validation);
+    } else if (label === "Stream mandatory courses" || label === "Specialization mandatory courses") {
+      continue;
     } else if ([
-      "Stream mandatory courses",
-      "Specialization mandatory courses",
       "Manual elective rows",
       "Internship selection",
-      "Program coherence review",
-    ].includes(label)) {
+    ].includes(label) && (!options.current || validationStatus(validation) === "success")) {
+      continue;
+    } else if (label === "Program coherence review") {
       continue;
     } else if (label === "Course incompatibilities"
       && validationStatus(validation) !== "error") {
@@ -487,13 +507,17 @@ export function compactEsSummaryValidations(validations, options = {}) {
   if (graduation.length > 0) {
     const graduationValidation = compactGraduationValidation(
       graduation,
-      options.graduationCredits,
+      options,
     );
     const totalIndex = ordinary.findIndex((validation) =>
       String(asRecord(validation).label ?? "") === "Total credits");
     ordinary.splice(totalIndex < 0 ? ordinary.length : totalIndex, 0, graduationValidation);
   }
-  if (options.hasHomologation && homologation.length > 0) {
+  if (options.current) {
+    const limit = homologation.find((item) =>
+      item.label === "Homologation maximum" && validationStatus(item) === "error");
+    if (limit) ordinary.push({ ...limit, label: "Homologation" });
+  } else if (options.hasHomologation && homologation.length > 0) {
     ordinary.push(compactValidationGroup(
       "Homologation",
       homologation,
@@ -504,7 +528,7 @@ export function compactEsSummaryValidations(validations, options = {}) {
       )} are valid.`,
     ));
   }
-  if (options.hasSelfChosenHomologation && selfChosen.length > 0) {
+  if (!options.current && options.hasSelfChosenHomologation && selfChosen.length > 0) {
     ordinary.push(compactValidationGroup(
       "Self-chosen homologation",
       selfChosen,
@@ -517,8 +541,20 @@ export function compactEsSummaryValidations(validations, options = {}) {
 
 function compactGraduationValidation(
   validations,
-  graduationCredits = DEFAULT_ES_CONFIG.rules.graduationPhaseCredits,
+  { current = false, graduationCredits = DEFAULT_ES_CONFIG.rules.graduationPhaseCredits } = {},
 ) {
+  if (current) {
+    const phase = validations.find((item) => item.label === "Graduation phase");
+    const issues = validations.filter((item) => item !== phase && validationStatus(item) === "error")
+      .map((item) => `${item.label}: ${item.detail}`);
+    const detail = [phase?.detail, ...issues].filter(Boolean);
+    return {
+      label: "Graduation phase",
+      status: issues.length ? "error" : validationStatus(phase),
+      detail: detail.reduce((message, part) =>
+        message ? `${message}${message.endsWith(".") ? " " : ". "}${part}` : part, ""),
+    };
+  }
   return compactValidationGroup(
     "Graduation phase",
     validations,
@@ -626,7 +662,7 @@ function renderCourseTable(courses, emptyText, modifier = "summary-table--three-
   return renderReportTable(
     ["Course code", "Course title", "Credits"],
     asArray(courses).map((course) => ({
-      cells: [courseCode(course), courseTitle(course), courseCredits(course)],
+      cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
     })),
     emptyText,
     `summary-table--course-data ${modifier}`,
@@ -635,7 +671,7 @@ function renderCourseTable(courses, emptyText, modifier = "summary-table--three-
 
 function manualSummaryRows(type, rows) {
   return asArray(rows).map((row) => ({
-    cells: [type, courseCode(row), courseTitle(row, "Not entered"), manualCredits(row)],
+    cells: [type, courseReviewCell(row, courseCode(row)), courseTitle(row, "Not entered"), manualCredits(row)],
     className: manualRowIsValid(row) ? "" : "summary-row--not-counted",
   }));
 }
