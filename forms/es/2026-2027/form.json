@@ -1,4 +1,6 @@
 {
+  "maxTextLength": 3000,
+  "maxCommentLength": 150,
   "title": "Form 1: ES Program of Examinations",
   "description": "This form is used to create a report that shows your current study program. Its purpose is to be shared with the examination committee, so that they can check whether it satisfies the requirements of Embedded Systems programs and approve it or inform you of how it does not satisfy the requirements. This form has built-in validation that should help you create a valid study program. Please complete this form at the end of Q3.",
   "completedHtml": "",
@@ -19,6 +21,7 @@
           "items": [
             {
               "name": "name",
+              "maxLength": 150,
               "title": "Name",
               "isRequired": true,
               "placeholder": "Surname, Given name(s)",
@@ -141,6 +144,7 @@
             {
               "type": "text",
               "name": "mentor_name",
+              "maxLength": 150,
               "visibleIf": "{matched_to_graduation_cluster} = false",
               "title": "Who is your mentor?",
               "requiredIf": "{matched_to_graduation_cluster} = false",
@@ -156,6 +160,7 @@
             {
               "type": "text",
               "name": "graduation_cluster_representative_name",
+              "maxLength": 150,
               "visibleIf": "{matched_to_graduation_cluster} = true",
               "title": "Who is the representative of your intended graduation cluster?",
               "requiredIf": "{matched_to_graduation_cluster} = true",
@@ -889,7 +894,7 @@
               "type": "html",
               "name": "stream_elective_excess_notice",
               "visibleIf": "{credits_stream_electives_excess} > 0",
-              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional specialization electives contribute {credits_stream_electives_excess} credits to the free-elective space. To change them, return to the Specialization courses page and edit your selection.</p>"
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional specialization electives contribute {credits_stream_electives_excess} credits to the free-elective space.</p>"
             },
             {
               "type": "matrixdynamic",
@@ -899,6 +904,7 @@
               "columns": [
                 {
                   "name": "code",
+                  "maxLength": 40,
                   "title": "Course code",
                   "isRequired": true,
                   "width": "8em",
@@ -907,6 +913,7 @@
                 },
                 {
                   "name": "title",
+                  "maxLength": 250,
                   "title": "Course title",
                   "isRequired": true,
                   "cellType": "text",
@@ -955,73 +962,34 @@
               "isRequired": true
             },
             {
-              "type": "matrixdynamic",
+              "type": "tagbox",
               "name": "homologation_courses",
               "visibleIf": "{homologation} = true",
               "title": "Included homologation courses",
-              "description": "Add courses up to a maximum of {rule_homologation_max_credits} credits.",
+              "description": "Select courses up to a maximum of {rule_homologation_max_credits} credits.",
+              "placeholder": "Search homologation courses",
+              "searchEnabled": true,
               "isRequired": true,
               "requiredIf": "{homologation} = true",
               "clearIfInvisible": "onHidden",
-              "columns": [
+              "choices": [
                 {
-                  "name": "code",
-                  "title": "Course code",
-                  "placeholder": "Enter course code",
-                  "cellType": "text",
-                  "isRequired": true,
-                  "width": "8em"
+                  "value": "5lfk0",
+                  "text": "5LFK0 Circuit analysis (2.5 ECTS)"
                 },
                 {
-                  "name": "title",
-                  "title": "Course name",
-                  "placeholder": "Enter course name",
-                  "cellType": "text",
-                  "isRequired": true
+                  "value": "5lis0",
+                  "text": "5LIS0 Computer architecture and C programming (2.5 ECTS)"
                 },
                 {
-                  "name": "credits",
-                  "title": "ECTS",
-                  "placeholder": "Enter ECTS",
-                  "cellType": "text",
-                  "inputType": "number",
-                  "isRequired": true,
-                  "width": "6em",
-                  "totalType": "sum",
-                  "totalDisplayStyle": "decimal",
-                  "validators": [
-                    {
-                      "type": "expression",
-                      "expression": "{row.credits} > 0",
-                      "text": "Enter a positive credit value."
-                    }
-                  ]
+                  "value": "2iht10",
+                  "text": "2IHT10 Logic and set theory (2.5 ECTS)"
+                },
+                {
+                  "value": "5liq0",
+                  "text": "5LIQ0 Linear systems, signals and control (2.5 ECTS)"
                 }
-              ],
-              "rowCount": 0,
-              "minRowCount": 1,
-              "confirmDelete": true,
-              "addRowText": "Add homologation course",
-              "confirmDeleteText": "Remove this homologation course?"
-            },
-            {
-              "type": "boolean",
-              "name": "self_chosen_homologation",
-              "visibleIf": "{homologation} = true",
-              "title": "Are any homologation courses self-chosen rather than assigned in the admission letter?",
-              "isRequired": true,
-              "requiredIf": "{homologation} = true",
-              "clearIfInvisible": "onHidden"
-            },
-            {
-              "type": "comment",
-              "name": "homologation_motivation",
-              "visibleIf": "{homologation} = true and {self_chosen_homologation} = true",
-              "title": "Motivation self-chosen homologation courses",
-              "description": "Explain the deficiency addressed by each self-chosen bachelor course and for which master-level courses they are required.",
-              "isRequired": true,
-              "requiredIf": "{homologation} = true and {self_chosen_homologation} = true",
-              "clearIfInvisible": "onHidden"
+              ]
             }
           ]
         },
@@ -1057,6 +1025,7 @@
             {
               "type": "text",
               "name": "internship_supervisor",
+              "maxLength": 150,
               "visibleIf": "{internship} = true",
               "title": "Internship supervisor (if known)",
               "isRequired": true,
@@ -1119,6 +1088,7 @@
                 {
                   "type": "text",
                   "name": "institution",
+                  "maxLength": 250,
                   "clearIfInvisible": "none",
                   "title": "External institution",
                   "placeholder": "Institution name",
@@ -1127,6 +1097,7 @@
                 {
                   "type": "text",
                   "name": "description_url",
+                  "maxLength": 2048,
                   "clearIfInvisible": "none",
                   "title": "Course-description link",
                   "description": "Provide a course-catalogue or official description link for this course.",
@@ -1390,7 +1361,7 @@
     },
     {
       "name": "credits_homologation",
-      "expression": "iif({homologation} = true, sumInArray({homologation_courses}, 'credits', {code} notempty and {title} notempty and {credits} > 0), 0)",
+      "expression": "iif({homologation} = true, sumSelectedCourseCredits(propertyValue('homologation_courses', 'choices'), {homologation_courses}), 0)",
       "includeIntoResult": true
     },
     {

@@ -18,8 +18,8 @@ export function createProgrammeViteConfig(slug, year = DEFAULT_FORM_YEAR) {
     resolve: {
       // Resolve before programme modules load, including their derived defaults.
       alias: Object.fromEntries(Object.keys(programmes).map((programme) => [
-        `#forms/${programme}`,
-        fileURLToPath(new URL(getFormTarget(programme, year).definition, import.meta.url)),
+          `#forms/${programme}`,
+          fileURLToPath(new URL(getFormTarget(programme, year).definition, import.meta.url)),
       ])),
     },
     build: {

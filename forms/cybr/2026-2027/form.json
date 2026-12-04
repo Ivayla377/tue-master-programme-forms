@@ -1,4 +1,6 @@
 {
+  "maxTextLength": 3000,
+  "maxCommentLength": 150,
   "title": "Form 1: Cybersecurity Program of Examinations",
   "description": "This form is used to create a report that shows your current study program. Its purpose is to be shared with the examination committee, so that they can check whether it satisfies the requirements of the Cybersecurity program and approve it or inform you of how it does not satisfy the requirements. This form has built-in validation that should help you create a valid study program.",
   "completedHtml": "",
@@ -19,6 +21,7 @@
           "items": [
             {
               "name": "name",
+              "maxLength": 150,
               "title": "Name",
               "isRequired": true,
               "placeholder": "Surname, Given name(s)",
@@ -128,6 +131,7 @@
             {
               "type": "text",
               "name": "mentor_name",
+              "maxLength": 150,
               "visibleIf": "{matched_to_graduation_cluster} = false",
               "title": "Who is your mentor?",
               "requiredIf": "{matched_to_graduation_cluster} = false",
@@ -143,6 +147,7 @@
             {
               "type": "text",
               "name": "graduation_cluster_representative_name",
+              "maxLength": 150,
               "visibleIf": "{matched_to_graduation_cluster} = true",
               "title": "Who is the representative of your intended graduation cluster?",
               "requiredIf": "{matched_to_graduation_cluster} = true",
@@ -652,6 +657,7 @@
               "columns": [
                 {
                   "name": "code",
+                  "maxLength": 40,
                   "title": "Course code",
                   "isRequired": true,
                   "width": "8em",
@@ -659,6 +665,7 @@
                 },
                 {
                   "name": "title",
+                  "maxLength": 250,
                   "title": "Course title",
                   "isRequired": true,
                   "cellType": "text"
@@ -730,6 +737,7 @@
             {
               "type": "text",
               "name": "internship_supervisor",
+              "maxLength": 150,
               "visibleIf": "{internship} = true",
               "title": "Internship supervisor (if known)",
               "isRequired": true,
@@ -762,13 +770,13 @@
               "type": "html",
               "name": "cybr_elective_excess_free_electives_notice",
               "visibleIf": "{cybr_elective_credits_excess} > 0",
-              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional Cybersecurity electives contribute {cybr_elective_credits_excess} credits to the free-elective space. To change them, return to the Mandatory and Cybersecurity courses page and edit your selection.</p>"
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional Cybersecurity electives contribute {cybr_elective_credits_excess} credits to the free-elective space.</p>"
             },
             {
               "type": "html",
               "name": "mcs_elective_excess_free_electives_notice",
               "visibleIf": "{mcs_elective_credits_excess} > 0",
-              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional IAM/CSE courses contribute {mcs_elective_credits_excess} credits to the free-elective space. To change them, return to the IAM/CSE courses page and edit your selection.</p>"
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> Additional IAM/CSE electives contribute {mcs_elective_credits_excess} credits to the free-elective space.</p>"
             },
             {
               "type": "matrixdynamic",
@@ -777,6 +785,7 @@
               "columns": [
                 {
                   "name": "code",
+                  "maxLength": 40,
                   "title": "Course code",
                   "isRequired": true,
                   "width": "8em",
@@ -784,6 +793,7 @@
                 },
                 {
                   "name": "title",
+                  "maxLength": 250,
                   "title": "Course title",
                   "isRequired": true,
                   "cellType": "text"
@@ -843,6 +853,7 @@
               "columns": [
                 {
                   "name": "code",
+                  "maxLength": 40,
                   "title": "Course code",
                   "placeholder": "Enter course code",
                   "cellType": "text",
@@ -851,6 +862,7 @@
                 },
                 {
                   "name": "title",
+                  "maxLength": 250,
                   "title": "Course name",
                   "placeholder": "Enter course name",
                   "cellType": "text",
@@ -880,24 +892,6 @@
               "confirmDelete": true,
               "addRowText": "Add homologation course",
               "confirmDeleteText": "Remove this homologation course?"
-            },
-            {
-              "type": "boolean",
-              "name": "self_chosen_homologation",
-              "visibleIf": "{homologation} = true",
-              "title": "Are any homologation courses self-chosen rather than assigned in the admission letter?",
-              "defaultValue": false,
-              "isRequired": true,
-              "requiredIf": "{homologation} = true"
-            },
-            {
-              "type": "comment",
-              "name": "homologation_motivation",
-              "visibleIf": "{homologation} = true and {self_chosen_homologation} = true",
-              "title": "Motivation self-chosen homologation courses",
-              "description": "Explain the deficiency addressed by each self-chosen bachelor course and for which master-level courses they are required.",
-              "isRequired": true,
-              "requiredIf": "{homologation} = true and {self_chosen_homologation} = true"
             }
           ]
         }
@@ -948,6 +942,7 @@
                 {
                   "type": "text",
                   "name": "institution",
+                  "maxLength": 250,
                   "clearIfInvisible": "none",
                   "title": "External institution",
                   "placeholder": "Institution name",
@@ -956,6 +951,7 @@
                 {
                   "type": "text",
                   "name": "description_url",
+                  "maxLength": 2048,
                   "clearIfInvisible": "none",
                   "title": "Course-description link",
                   "description": "Provide a course-catalogue or official description link for this course.",

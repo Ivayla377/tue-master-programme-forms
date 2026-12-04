@@ -1,41 +1,16 @@
-// Renders ES credit panels and printable programme summaries.
+// Builds ES report content and renders its live credit panel.
 import { formatCredits } from "../../shared/credit-utils.js";
 import {
-  asArray,
-  asRecord,
-  booleanValue,
-  coalesce,
-  coalesceNonBlank,
-  displayText,
-  escapeHtml,
-  escapeRegExp,
-  formatCurrentDate,
-  formatMonthYear,
-  formatReportCell,
-  formatText,
-  graduationClusterDetails,
-  hasText,
-  numericCredits,
-  parseCreditValue,
-  renderCreditSubtotalTable,
-  renderDetailsTable,
-  renderExternalCourseSection,
-  courseReviewCell,
-  renderEctsPanel as renderSharedEctsPanel,
-  renderHomologationTable,
-  selfChosenHomologationLabels,
-  renderNotes,
-  renderReportTable,
-  renderValidationList,
-  validationStatus,
-  visibleReportValidations,
+  asArray, asRecord, booleanValue, coalesce, displayText, graduationClusterDetails, hasText, numericCredits,
+  renderEctsPanel as renderSharedEctsPanel, validationStatus, visibleReportValidations,
 } from "../../shared/summary-rendering.js";
 import {
-  DEFAULT_ES_CONFIG,
-  esSectionLabels,
-  resolveEsRoute,
-  resolveEsRules,
-} from "./form-config.js";
+  allocationGroup, allocationSection, courseCode, courseEntries, courseSection,
+  excessCreditNote, externalCourseSection, generalInformationSection, homologationGroup, internshipGroup, legacyHomologationDetails,
+  notesSection, reportDocument, reviewSections,
+} from "../../shared/reporting/content.js";
+import { renderReportHtml } from "../../shared/reporting/render-html.js";
+import { DEFAULT_ES_CONFIG, esSectionLabels, resolveEsRoute, resolveEsRules } from "./form-config.js";
 
 const PANEL_SUBTOTAL_ROWS = [
   ["commonMandatory", "Common mandatory courses"],
@@ -163,6 +138,7 @@ const CURRENT_SIDEBAR_ERROR_ONLY = new Set([
   "Common mandatory courses",
   "Edge Intelligence mandatory courses",
   "Manual elective rows",
+  "Listed homologation courses",
   "Internship selection",
   "External course information",
 ]);
@@ -206,266 +182,104 @@ export function selectEsSidebarValidations(validations, current = false) {
   return visible;
 }
 
-export function renderEsSummary(report, data, choiceLookup, labels = {}) {
-  const config = choiceLookup?.esConfig ?? DEFAULT_ES_CONFIG;
-  const safeReport = normalizeReport(report);
-  const safeData = asRecord(data);
-  const route = safeReport.route ?? resolveEsRoute(safeData, config);
-  const rules = safeReport.rules ?? resolveEsRules(safeData, config);
-  const academicYear = labels.year ?? safeReport.academicYear ?? config.academicYear;
-  const current = academicYear === "2026-2027";
-  const homologationLabels = current ? selfChosenHomologationLabels(choiceLookup) : null;
-  const sectionLabels = esSectionLabels(route, academicYear);
-  const selected = safeReport.selected;
-  const personalInfo = asRecord(safeData.personal_info);
-  const summaryEyebrow = labels.summaryEyebrow ?? "ES Program of Examinations";
-  const summaryTitle = labels.summaryTitle ?? "Form 1: ES Program of Examinations";
-  const generatedOn = formatCurrentDate();
+export function renderEsSummary(report, data, lookup, labels) {
+  return renderReportHtml(buildEsReport(report, data, lookup, labels));
+}
 
-  const streamSelection = selected.stream ?? (current ? undefined : safeData.stream);
-  const streamLabel = choiceLabel(
-    choiceLookup,
-    "stream",
-    streamSelection,
-    STREAM_LABELS,
-    "Not selected",
-  );
-  const streamElectiveRows = [
-    ...selected.requiredStreamElectiveCourses.map((course) => ({
-      cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
-    })),
-    ...selected.invalidStreamElectiveCourses.map((course) => ({
-      cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
-      className: "summary-row--not-counted",
-    })),
-    ...selected.staleStreamElectiveCourses.map((course) => ({
-      cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
-      className: "summary-row--not-counted",
-    })),
-  ];
+export function buildEsReport(report, data, lookup, labels = {}) {
+  const config = lookup?.esConfig ?? DEFAULT_ES_CONFIG;
+  const safe = normalizeReport(report);
+  const { selected, subtotals: credits } = safe;
+  const route = safe.route ?? resolveEsRoute(data, config);
+  const rules = safe.rules ?? resolveEsRules(data, config);
+  const year = labels.year ?? safe.academicYear ?? config.academicYear;
+  const current = year === "2026-2027";
+  const legacyHomologation = legacyHomologationDetails(data, lookup);
+  const names = esSectionLabels(route, year);
+  const stream = selected.stream ?? (current ? undefined : data.stream);
+  const streamLabel = choiceLabel(lookup, "stream", stream, STREAM_LABELS, "Not selected");
+  const homologationState = booleanValue(data.homologation);
+  const homologation = homologationState === false ? [] : selected.homologationCourses
+    ?? reportRowsOrEnteredRows(selected.homologationRows, data.homologation_courses);
+  const freeRows = reportRowsOrEnteredRows(selected.freeElectiveRows, data.free_electives);
+  const internship = {
+    ...selected.internship,
+    selected: coalesce(selected.internship.selected, data.internship),
+    supervisor: coalesce(selected.internship.supervisor, data.internship_supervisor),
+  };
+  const preparation = courseArray(selected.preparationProject);
+  const graduation = courseArray(selected.graduationProject);
+  if (!preparation.length) preparation.push(...fallbackProjectCourses("preparation", config));
+  if (!graduation.length) graduation.push(...fallbackProjectCourses("graduation", config));
+  const externalState = booleanValue(data.external_courses);
+  const externalRequired = selected.streamElectiveCourses.some((course) =>
+    config.externalCourseCodes.has(normalizeCourseCode(course)));
+  const externalDetails = externalState === true || externalRequired
+    || (externalState === null && hasAnyText([
+      data.external_course_institutions, data.external_course_links, data.external_course_motivation, data.external_course_overlap,
+    ]));
+  const previous = booleanValue(data.previous);
+  const graduationSection = courseSection("Preparation and graduation projects", credits.graduationPhase, [
+    ...courseEntries(preparation, "Preparation graduation project"),
+    ...courseEntries(graduation, "Graduation project"),
+    ...courseEntries(selected.additionalGraduationCourses, "Mandatory graduation course"),
+  ], { categoryLabel: "Component", emptyText: "No valid fixed graduation courses were reported.",
+    requirement: current ? rules.graduationPhaseCredits : undefined });
+  graduationSection.blocks.push(...invalidGraduationSelections(selected.invalidGraduationSelections));
 
-  const homologationState = booleanValue(safeData.homologation);
-  const selfChosenState = booleanValue(safeData.self_chosen_homologation);
-  const freeElectiveRows = reportRowsOrEnteredRows(
-    selected.freeElectiveRows,
-    safeData.free_electives,
-  );
-  const homologationRows = homologationState === false
-    ? []
-    : reportRowsOrEnteredRows(
-      selected.homologationRows,
-      safeData.homologation_courses,
-    );
-  const freeSpaceRows = [
-    ...selected.excessStreamElectiveCourses.map((course) => ({
-      cells: [
-        sectionLabels.additionalElective,
-        courseReviewCell(course, courseCode(course)),
-        courseTitle(course),
-        courseCredits(course),
+  return reportDocument({ ...labels, year }, "Form 1: ES Program of Examinations", [
+    generalInformationSection(data, [
+      ...(config.routes.length > 1 ? [["Study track", route.label]] : []),
+      ...graduationClusterDetails(data, lookup),
+    ], current && route.usesStreams ? [{ type: "text", label: "Selected specialization", text: streamLabel, valueBold: true }] : []),
+    courseSection(names.mandatory, credits.commonMandatory, courseEntries(selected.commonMandatoryCourses), {
+      requirement: current ? rules.commonMandatoryCredits : undefined,
+    }),
+    route.usesStreams ? courseSection(current ? names.specializationMandatory : "Selected stream and mandatory courses",
+      credits.streamMandatory, courseEntries(selected.streamMandatoryCourses), {
+        requirement: current ? rules.streamMandatoryCredits : undefined,
+        before: current ? [] : [{ type: "text", label: "Selected stream", text: streamLabel }],
+      }) : null,
+    courseSection(names.electives, credits.streamElectivesRequired, courseEntries([
+      ...selected.requiredStreamElectiveCourses, ...selected.invalidStreamElectiveCourses, ...selected.staleStreamElectiveCourses,
+    ]), {
+      requirement: current ? rules.streamElectiveTarget : undefined,
+      selectedCredits: current ? credits.streamElectivesSelected : undefined,
+      excessCredits: current ? credits.streamElectivesExcess : undefined,
+      before: current ? [] : [
+        { type: "text", label: "Allocated", text: `${formatCredits(credits.streamElectivesRequired)} / ${formatCredits(rules.streamElectiveTarget)}` },
       ],
-    })),
-    ...manualSummaryRows("Free elective", freeElectiveRows),
-    ...(current ? [] : manualSummaryRows("Homologation", homologationRows)),
-  ];
-  const hasHomologationCourses = homologationRows.length > 0;
-  const hasSelfChosenHomologationCourses = selfChosenState === true
-    && homologationRows.length > 0;
-
-  const internship = asRecord(selected.internship);
-  const internshipSelected = booleanValue(coalesce(internship.selected, safeData.internship));
-  const internshipSupervisor = coalesce(internship.supervisor, safeData.internship_supervisor);
-
-  const preparationCourses = courseArray(selected.preparationProject);
-  const graduationCourses = courseArray(selected.graduationProject);
-  if (preparationCourses.length === 0) {
-    preparationCourses.push(...fallbackProjectCourses(
-      "preparation",
-      config,
-    ));
-  }
-  if (graduationCourses.length === 0) {
-    graduationCourses.push(...fallbackProjectCourses(
-      "graduation",
-      config,
-    ));
-  }
-  const previousState = booleanValue(safeData.previous);
-  const externalState = booleanValue(safeData.external_courses);
-  const selectedExternalCourse = selected.streamElectiveCourses.some(
-    (course) => config.externalCourseCodes.has(normalizeCourseCode(course)),
-  );
-  const externalCourseDisplayCodes =
-    config.externalCourseDisplayCodes.join(", ");
-  const externalDetailsEntered = hasAnyText([
-    safeData.external_course_institutions,
-    safeData.external_course_links,
-    safeData.external_course_motivation,
-    safeData.external_course_overlap,
+    }),
+    allocationSection("Free electives and homologation", credits.freeElectiveSpace, [
+      allocationGroup(current ? names.excessElectives : names.additionalElective,
+        credits.streamElectivesExcess, selected.excessStreamElectiveCourses, { omitWhenEmpty: year === "2026-2027" }),
+      allocationGroup("Free electives", credits.freeElectiveRows, freeRows, { heading: "Free electives" }),
+      homologationGroup(credits.homologation, homologation, data, { legacyRows: legacyHomologation.rows }),
+      internshipGroup(credits.internship, internship, { supervisorLabel: current ? "Supervisor" : "Supervisor (if known)" }),
+    ], current ? excessCreditNote("specialization electives", credits.streamElectivesExcess) : [], {
+      requirement: current ? rules.freeElectiveSpaceTarget : undefined,
+    }),
+    graduationSection,
+    externalCourseSection(report.externalCourses, data, {
+      institutionLabel: "University / institution",
+      evidence: externalRequired ? `External-course evidence required by selected ${config.externalCourseDisplayCodes.join(", ")}` : undefined,
+      detailsActive: externalDetails,
+    }),
+    notesSection("Changes, motivations and notes", [
+      ["Changes to the previously approved program", previous === true || (previous === null && hasText(data.changes)) ? data.changes : undefined],
+      ...legacyHomologation.notes,
+      ["Additional notes for the Examination Committee", data.committee_notes],
+    ]),
+    ...reviewSections(credits, current ? creditSubtotalRows(safe, year) : visibleSubtotalRows(SUMMARY_SUBTOTAL_ROWS, safe),
+      compactEsSummaryValidations(visibleReportValidations(safe, current), {
+        current,
+        hasHomologation: homologation.length > 0,
+        hasSelfChosenHomologation: legacyHomologation.selected && homologation.length > 0,
+        hasExternalCourses: report.externalCourses?.active ?? externalDetails,
+        graduationCredits: config.rules.graduationPhaseCredits,
+        homologationMaximum: config.rules.homologationMaximum,
+      }), { hierarchical: current, internshipSelected: current && internship.selected }),
   ]);
-  const externalDetailsActive = externalState === true
-    || selectedExternalCourse
-    || (externalState === null && externalDetailsEntered);
-  const selfChosenDetailsActive = selfChosenState === true;
-  const updateDetailsActive = previousState === true
-    || (previousState === null && hasText(safeData.changes));
-  return `
-    <article class="summary-report summary-report--es">
-      <header class="summary-header">
-        <div>
-          <p class="eyebrow">${escapeHtml(summaryEyebrow)}</p>
-          <h2>${escapeHtml(summaryTitle)}</h2>
-          <p class="summary-generated-on">Generated on ${escapeHtml(generatedOn)}</p>
-        </div>
-        <div class="summary-actions">
-          <button type="button" class="print-button" data-print-report>Print / Save as PDF</button>
-        </div>
-      </header>
-
-      <section class="summary-section">
-        <h3>Student and graduation information</h3>
-        ${current && route.usesStreams ? `
-          <p class="summary-inline-detail">Selected specialization: <b>${formatText(streamLabel)}</b></p>
-        ` : ""}
-        ${renderDetailsTable([
-          ["Name", personalInfo.name],
-          ["Student ID", personalInfo.id],
-          ["Month and year of enrollment", formatMonthYear(personalInfo.enrollment)],
-          ...(config.routes.length > 1 ? [["Study track", route.label]] : []),
-          ...graduationClusterDetails(safeData, choiceLookup),
-          ["Updates a previously approved program", yesNo(safeData.previous)],
-        ])}
-      </section>
-
-      <section class="summary-section">
-        <h3>${escapeHtml(sectionLabels.mandatory)}</h3>
-        ${renderCourseTable(selected.commonMandatoryCourses, "No common mandatory courses were reported.")}
-      </section>
-
-      ${route.usesStreams ? `<section class="summary-section">
-        <h3>${current ? sectionLabels.specializationMandatory : "Selected stream and mandatory courses"}</h3>
-        ${current ? "" : `<p class="summary-inline-detail"><strong>Selected stream:</strong> ${formatText(streamLabel)}</p>`}
-        ${renderCourseTable(selected.streamMandatoryCourses, `No ${sectionLabels.specializationMandatory.toLowerCase()} were reported.`)}
-      </section>` : ""}
-
-      <section class="summary-section summary-section--allow-break">
-        <h3>${escapeHtml(sectionLabels.electives)}</h3>
-        <p class="summary-inline-detail">
-          <strong>Allocated:</strong> ${escapeHtml(formatCredits(safeReport.subtotals.streamElectivesRequired))} / ${escapeHtml(formatCredits(rules.streamElectiveTarget))}
-        </p>
-        ${renderReportTable(
-          ["Course code", "Course title", "Credits"],
-          streamElectiveRows,
-          `No ${sectionLabels.electives.toLowerCase()} selected.`,
-          "summary-table--course-data summary-table--three-course",
-        )}
-      </section>
-
-      <section class="summary-section summary-section--allow-break">
-        <h3>Free electives and homologation</h3>
-        ${renderDetailsTable([
-          ["Homologation included", yesNo(safeData.homologation)],
-          ...(homologationState === true
-            ? [[homologationLabels?.choice ?? "Self-chosen homologation included", yesNo(safeData.self_chosen_homologation)]]
-            : []),
-        ])}
-        ${renderReportTable(
-          ["Type", "Course code", "Course title", "Credits"],
-          freeSpaceRows,
-          current ? "No other free electives entered." : "No free-elective or homologation rows entered.",
-          "summary-table--course-data summary-table--es-free-space",
-        )}
-        ${current ? renderHomologationTable(homologationRows) : ""}
-      </section>
-
-      <section class="summary-section">
-        <h3>Internship</h3>
-        ${renderDetailsTable([
-          ["Included", yesNo(coalesce(internship.selected, safeData.internship))],
-          ...(internshipSelected === true
-            ? [
-                ["Supervisor (if known)", internshipSupervisor],
-              ]
-            : []),
-        ])}
-      </section>
-
-      <section class="summary-section">
-        <h3>Preparation and graduation projects</h3>
-        ${renderReportTable(
-          ["Component", "Course code", "Course title", "Credits"],
-          [
-            ...preparationCourses.map((course) => ({ cells: ["Preparation graduation project", courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)] })),
-            ...graduationCourses.map((course) => ({ cells: ["Graduation project", courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)] })),
-            ...selected.additionalGraduationCourses.map((course) => ({ cells: ["Mandatory graduation course", courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)] })),
-          ],
-          "No valid fixed graduation courses were reported.",
-          "summary-table--course-data summary-table--completion",
-        )}
-        ${renderInvalidGraduationSelections(selected.invalidGraduationSelections)}
-      </section>
-
-      ${report.externalCourses ? renderExternalCourseSection(report.externalCourses) : `
-        <section class="summary-section">
-          <h3>External university courses</h3>
-          ${renderDetailsTable([
-            ["External university courses declared", yesNo(safeData.external_courses)],
-            ...(selectedExternalCourse
-              ? [[`External-course evidence required by selected ${externalCourseDisplayCodes}`, "Yes"]]
-              : []),
-            ...(externalDetailsActive
-              ? [
-                  ["University / institution", safeData.external_course_institutions],
-                  ["Course-description links", safeData.external_course_links],
-                  ["Motivation for selection", safeData.external_course_motivation],
-                  ["Explanation of non-overlap", safeData.external_course_overlap],
-                ]
-              : []),
-          ])}
-        </section>
-      `}
-
-      <section class="summary-section">
-        <h3>Changes, motivations and notes</h3>
-        ${renderNotes([
-          ...(updateDetailsActive ? [["Changes to the previously approved program", safeData.changes]] : []),
-          ...(selfChosenDetailsActive ? [[homologationLabels?.motivation
-            ?? "Motivation for self-chosen homologation courses", safeData.homologation_motivation]] : []),
-          ["Additional notes for the Examination Committee", safeData.committee_notes],
-        ])}
-      </section>
-
-      <section class="summary-section">
-        <h3>Credits subtotals</h3>
-        ${current
-          ? renderCreditSubtotalTable(safeReport.subtotals, creditSubtotalRows(safeReport, academicYear))
-          : renderSubtotalsTable(safeReport)}
-      </section>
-
-      <section class="summary-section summary-section--allow-break">
-        <h3>Validation results</h3>
-        ${renderValidationList(compactEsSummaryValidations(visibleReportValidations(safeReport, current), {
-          current,
-          hasHomologation: hasHomologationCourses,
-          hasSelfChosenHomologation: hasSelfChosenHomologationCourses,
-          hasExternalCourses: report.externalCourses?.active ?? externalDetailsActive,
-          graduationCredits: config.rules.graduationPhaseCredits,
-          homologationMaximum: config.rules.homologationMaximum,
-        }), "No validation results were reported.")}
-      </section>
-
-      <section class="summary-section summary-section--committee">
-        <h3>Examination Committee use</h3>
-        <p class="summary-footnote">This area is intentionally left blank for committee completion.</p>
-        <table class="summary-table summary-table--details summary-table--committee">
-          <tbody>
-            <tr><th scope="row">Approval</th><td><span class="summary-approval-line" aria-hidden="true"></span></td></tr>
-            <tr><th scope="row">Date</th><td><span class="summary-approval-line" aria-hidden="true"></span></td></tr>
-          </tbody>
-        </table>
-      </section>
-    </article>
-  `;
 }
 
 export function compactEsSummaryValidations(validations, options = {}) {
@@ -631,21 +445,6 @@ function normalizeReport(report) {
   };
 }
 
-function renderSubtotalsTable(report) {
-  return `
-    <table class="summary-table summary-table--subtotals">
-      <tbody>
-        ${visibleSubtotalRows(SUMMARY_SUBTOTAL_ROWS, report).map(([key, label]) => `
-          <tr${key === "total" ? ' class="summary-row--group"' : ""}>
-            <th scope="row">${escapeHtml(label)}</th>
-            <td>${escapeHtml(formatCredits(report.subtotals[key]))}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-  `;
-}
-
 function visibleSubtotalRows(rows, report) {
   const sectionLabels = esSectionLabels(report.route);
   return rows.filter(
@@ -656,24 +455,6 @@ function visibleSubtotalRows(rows, report) {
     streamElectivesRequired: `${sectionLabels.electives} (required)`,
     streamElectivesExcess: sectionLabels.excessElectives,
   }[key] ?? label]);
-}
-
-function renderCourseTable(courses, emptyText, modifier = "summary-table--three-course") {
-  return renderReportTable(
-    ["Course code", "Course title", "Credits"],
-    asArray(courses).map((course) => ({
-      cells: [courseReviewCell(course, courseCode(course)), courseTitle(course), courseCredits(course)],
-    })),
-    emptyText,
-    `summary-table--course-data ${modifier}`,
-  );
-}
-
-function manualSummaryRows(type, rows) {
-  return asArray(rows).map((row) => ({
-    cells: [type, courseReviewCell(row, courseCode(row)), courseTitle(row, "Not entered"), manualCredits(row)],
-    className: manualRowIsValid(row) ? "" : "summary-row--not-counted",
-  }));
 }
 
 function reportRowsOrEnteredRows(reportRows, enteredRows) {
@@ -687,58 +468,6 @@ function reportRowsOrEnteredRows(reportRows, enteredRows) {
 function hasEnteredManualRow(row) {
   const item = asRecord(row);
   return hasAnyText([item.code, item.title, item.credits]);
-}
-
-function manualRowIsValid(row) {
-  const item = asRecord(row);
-  if (
-    item.counted === false
-    || item.validCredits === false
-    || item.valid === false
-    || item.isValid === false
-    || item.complete === false
-  ) return false;
-  return true;
-}
-
-function manualCredits(row) {
-  const item = asRecord(row);
-  if (item.duplicate) return "Not counted (duplicate)";
-  const rawValue = coalesceNonBlank(item.rawCredits, item.enteredCredits, item.credits);
-  if (rawValue === undefined) return "Not entered";
-  const parsed = parseCreditValue(rawValue);
-  return parsed === null ? displayText(rawValue) : formatCredits(parsed);
-}
-
-function courseCode(course) {
-  const item = asRecord(course);
-  return String(coalesce(item.displayCode, item.value, item.code, item.normalizedCode, ""))
-    .trim()
-    .toUpperCase();
-}
-
-function courseTitle(course, fallback = "Course title not available") {
-  const item = asRecord(course);
-  const directTitle = coalesceNonBlank(item.title);
-  if (directTitle !== undefined) return displayText(directTitle);
-
-  const label = String(coalesce(item.label, ""))
-    .replace(/\s*\((?:\d+(?:[.,]\d+)?)\s*ECTS\)\s*$/i, "")
-    .trim();
-  const code = courseCode(item);
-  const title = code
-    ? label.replace(new RegExp(`^${escapeRegExp(code)}\\s*[-:]?\\s*`, "i"), "").trim()
-    : label;
-  return title || fallback;
-}
-
-function courseCredits(course) {
-  const item = asRecord(course);
-  if (item.duplicate) return "Not counted (duplicate)";
-  const value = coalesceNonBlank(item.credits, item.rawCredits);
-  if (value === undefined) return "Not reported";
-  const parsed = parseCreditValue(value);
-  return parsed === null ? displayText(value) : formatCredits(parsed);
 }
 
 function fallbackProjectCourses(component, config) {
@@ -758,16 +487,16 @@ function normalizeCourseCode(course) {
   return courseCode(course).replace(/\s+/g, "").toLowerCase();
 }
 
-function renderInvalidGraduationSelections(selections) {
+function invalidGraduationSelections(selections) {
   const items = asArray(selections);
-  if (items.length === 0) return "";
+  if (items.length === 0) return [];
   const detail = items.map((selection) => {
     const item = asRecord(selection);
     const component = coalesce(item.pair, item.component, "project");
     const value = coalesce(item.value, item.code, selection);
     return `${displayText(component)}: ${displayText(value)}`;
   }).join("; ");
-  return `<p class="summary-footnote"><strong>Ignored malformed project selections:</strong> ${escapeHtml(detail)}</p>`;
+  return [{ type: "text", label: "Ignored malformed project selections", text: detail, muted: true }];
 }
 
 function choiceLabel(choiceLookup, questionName, value, fallbackLabels = {}, emptyLabel = "Not answered") {
@@ -796,13 +525,6 @@ function choiceValue(value) {
 
 function normalizeChoiceValue(value) {
   return String(value ?? "").trim().toLowerCase();
-}
-
-function yesNo(value) {
-  const state = booleanValue(value);
-  if (state === true) return "Yes";
-  if (state === false) return "No";
-  return hasText(value) ? displayText(value) : "Not answered";
 }
 
 function arrayFromAliases(record, aliases) {

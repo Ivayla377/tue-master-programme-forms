@@ -35,42 +35,31 @@ export function renderEctsPanel(report, subtotalRows, { hierarchical = false } =
   `;
 }
 
-export function renderCreditSubtotalTable(subtotals, rows, { hierarchical = true } = {}) {
-  const entries = hierarchical ? [...rows, ["total", "Overall program total"]] : rows;
-  return `
-    <table class="summary-table summary-table--subtotals">
-      <tbody>
-        ${creditSubtotalRows(subtotals, entries, hierarchical, true).map(
-          ({ label, credits, className }) => `
-            <tr${className ? ` class="${className}"` : ""}>
-              <th scope="row">${escapeHtml(label)}</th>
-              <td>${escapeHtml(formatCredits(credits))}</td>
-            </tr>
-          `,
-        ).join("")}
-      </tbody>
-    </table>
-  `;
+function creditSubtotalRows(subtotals, rows, hierarchical, printable = false) {
+  return creditSubtotalEntries(subtotals, rows, hierarchical, printable)
+    .map(({ label, credits, depth, total }) => ({
+      label, credits,
+      className: printable && total ? "summary-row--group"
+        : depth ? "credit-subtotal__component" : hierarchical ? "credit-subtotal" : "",
+    }));
 }
 
-function creditSubtotalRows(subtotals, rows, hierarchical, printable = false) {
+export function creditSubtotalEntries(subtotals, rows, hierarchical, printable = false) {
   const result = [];
   for (const [key, label, children = []] of rows) {
     if (hierarchical && key === "total" && !printable) continue;
-    const className = printable && key === "total" ? "summary-row--group"
-      : hierarchical ? "credit-subtotal" : "";
-    result.push({ label, credits: subtotals[key], className });
+    result.push({ label, credits: subtotals[key], depth: 0, total: key === "total" });
     if (!hierarchical) continue;
     for (const [childKey, childLabel] of children) {
       const credits = subtotals[childKey];
-      if (credits > 0) result.push({ label: childLabel, credits, className: "credit-subtotal__component" });
+      if (credits > 0) result.push({ label: childLabel, credits, depth: 1 });
     }
   }
   return result;
 }
-export function renderDetailsTable(rows, renderValue = formatText) {
+export function renderDetailsTable(rows, renderValue = formatText, modifier = "") {
   return `
-    <table class="summary-table summary-table--details">
+    <table class="summary-table summary-table--details${modifier ? ` ${modifier}` : ""}">
       <tbody>
         ${rows.map(([label, value]) => `
           <tr><th scope="row">${escapeHtml(label)}</th><td>${renderValue(value, label)}</td></tr>
@@ -80,27 +69,25 @@ export function renderDetailsTable(rows, renderValue = formatText) {
   `;
 }
 
-export function renderExternalCourseSection({ active, declarations }) {
-  return `
-    <section class="summary-section summary-section--external-courses">
-      <h3>External university courses</h3>
-      ${declarations.length ? declarations.map((course) => `
-        <section class="summary-external-course">
-          <h4>${escapeHtml(`${course.code} ${course.title}`)}</h4>
-          ${renderDetailsTable([
-            ["University", course.institution],
-            ["Course-description link", course.url],
-            ["Motivation", course.motivation],
-            ["Explanation of non-overlap", course.nonOverlap],
-          ], (value, label) => label === "Course-description link"
-            ? `<a href="${escapeHtml(value)}">${escapeHtml(value)}</a>`
-            : formatText(value))}
-        </section>`).join("") : `
-        <p class="summary-footnote">${active
-          ? "No external course has a complete declaration."
-          : "No external university courses are included."}</p>`}
-    </section>
-  `;
+export function externalCourseDetails(course) {
+  return [
+    ["University", course.institution],
+    ["Course-description link", course.url, true],
+    ["Motivation", course.motivation],
+    ["Explanation of non-overlap", course.nonOverlap],
+  ];
+}
+
+export function externalCourseEmptyMessage(active) {
+  return active ? "No external course has a complete declaration."
+    : "No external university courses are included.";
+}
+
+export function courseReviewLegend(reasons) {
+  return [...new Set(reasons)].flatMap((reason) => {
+    const marker = courseReviewMarkers[reason];
+    return marker ? [`${marker.symbol} ${marker.explanation}`] : [];
+  });
 }
 
 export function courseReviewCell(course, code, title) {
@@ -170,60 +157,17 @@ export function renderReportTable(
       <tbody>
         ${rows.map((row) => `
           <tr${row.className ? ` class="${escapeHtml(row.className)}"` : ""}>
+            ${row.label ? `<th scope="row" colspan="${headers.length - row.cells.length}">${escapeHtml(row.label)}</th>` : ""}
             ${row.cells.map(
-              (cell) => `<td>${formatReportCell(cell?.reviewReasons ? cell.text : cell)}</td>`,
+              (cell) => `<td>${cell?.label ? `<strong>${escapeHtml(cell.label)}:</strong> ` : ""}${formatReportCell(cell?.text ?? cell)}</td>`,
             ).join("")}
           </tr>
         `).join("")}
       </tbody>
     </table>
-    ${[...reviewReasons].map((reason) => {
-      const marker = courseReviewMarkers[reason];
-      return marker ? `<p class="summary-footnote">${marker.symbol} ${marker.explanation}</p>` : "";
-    }).join("")}
+    ${courseReviewLegend(reviewReasons).map((text) =>
+      `<p class="summary-footnote">${escapeHtml(text)}</p>`).join("")}
   `;
-}
-
-export function selfChosenHomologationLabels(
-  choiceLookup,
-  choiceName = "self_chosen_homologation",
-  motivationName = "homologation_motivation",
-) {
-  return {
-    choice: questionTitle(choiceLookup, choiceName,
-      "Are any homologation courses self-chosen rather than assigned in the admission letter?"),
-    motivation: questionTitle(choiceLookup, motivationName, "Motivation self-chosen homologation courses"),
-  };
-}
-
-export function renderHomologationTable(courses) {
-  return `
-    <h4>Homologation courses</h4>
-    ${renderReportTable(
-      ["Course code", "Course name", "ECTS"],
-      courses.map(course => {
-        const status = course.duplicate ? "Not counted (duplicate)"
-          : course.counted === false || course.validCredits === false ? "Not counted" : "";
-        return {
-          cells: [courseReviewCell(course, String(course.displayCode ?? course.code ?? "").toUpperCase()),
-            course.title, status || formatCredits(course.credits)],
-          className: status ? "summary-row--not-counted" : "",
-        };
-      }),
-      "No homologation courses selected.",
-      "summary-table--course-data summary-table--three-course",
-    )}
-  `;
-}
-
-export function renderNotes(notes) {
-  const visibleNotes = notes.filter(([, value]) => hasText(value));
-  if (visibleNotes.length === 0) {
-    return '<p class="empty-state">No changes, motivations or additional notes entered.</p>';
-  }
-  return visibleNotes.map(([label, value]) => `
-    <div class="note-block"><h4>${escapeHtml(label)}</h4><p>${formatText(value)}</p></div>
-  `).join("");
 }
 
 export function visibleReportValidations(report, current) {
@@ -243,15 +187,17 @@ export function visibleReportValidations(report, current) {
   });
 }
 
-export function renderValidationList(validations, emptyText = "") {
-  const items = asArray(validations);
-  if (items.length === 0) {
-    return `<p class="empty-state">${escapeHtml(emptyText)}</p>`;
-  }
-  return `<ul class="validation-list">${items.map(renderValidationItem).join("")}</ul>`;
+export function renderValidationItem(validation) {
+  const { label, detail, status } = reportValidationContent(validation);
+  return `
+    <li class="validation-item validation-item--${status}">
+      <strong>${escapeHtml(displayText(label))}</strong>
+      <span>${renderValidationDetail(asRecord(validation), detail)}</span>
+    </li>
+  `;
 }
 
-export function renderValidationItem(validation) {
+export function reportValidationContent(validation) {
   const item = asRecord(validation);
   const label = typeof validation === "string"
     ? "Review item"
@@ -259,12 +205,7 @@ export function renderValidationItem(validation) {
   const detail = typeof validation === "string"
     ? validation
     : coalesce(item.detail, item.message, item.reason, "No detail reported.");
-  return `
-    <li class="validation-item validation-item--${validationStatus(validation)}">
-      <strong>${escapeHtml(displayText(label))}</strong>
-      <span>${renderValidationDetail(item, detail)}</span>
-    </li>
-  `;
+  return { label, detail, status: validationStatus(validation), duplicateCode: item.duplicateCode };
 }
 
 function renderValidationDetail(item, detail) {

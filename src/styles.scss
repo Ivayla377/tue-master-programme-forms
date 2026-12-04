@@ -322,6 +322,14 @@ select {
   border-radius: 4px;
 }
 
+#surveyElement .hide-character-counter {
+  display: none;
+}
+
+#surveyElement .sd-multipletext-item__character-counter:has(.hide-character-counter) {
+  padding-inline-end: calc(2 * var(--sjs-base-unit, var(--base-unit, 8px)));
+}
+
 #surveyElement .external-course-declarations {
   --sd-base-padding: 10px;
   --sd-base-vertical-padding: 20px;
@@ -525,7 +533,7 @@ body:not(.is-first-survey-page) #surveyElement .sd-root-modern > .sd-container-m
 }
 
 .summary-inline-detail {
-  margin: 0 0 10px;
+  margin: 11px 0 16px;
   color: var(--ink);
   font-size: 0.9rem;
   line-height: 1.35;
@@ -618,6 +626,14 @@ body:not(.is-first-survey-page) #surveyElement .sd-root-modern > .sd-container-m
 
 .summary-table--details td {
   font-size: 0.9rem;
+}
+
+.summary-table--general-information th {
+  width: 49%;
+}
+
+.summary-table--general-information :is(th, td) {
+  overflow-wrap: anywhere;
 }
 
 .summary-table--subtotals {
@@ -762,6 +778,43 @@ body:not(.is-first-survey-page) #surveyElement .sd-root-modern > .sd-container-m
 
 .summary-row--group td:first-child {
   color: var(--ink);
+}
+
+.summary-table--allocation :is(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.summary-table--allocation tbody .summary-allocation-group :is(th, td) {
+  background: #edf0f2;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.summary-table--allocation .summary-allocation-detail td:nth-child(2) {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.summary-table--trajectories :is(th, td):first-child {
+  width: 18%;
+}
+
+.summary-table--trajectories :is(th, td):nth-child(2) {
+  width: 67%;
+}
+
+.summary-table--trajectories :is(th, td):last-child {
+  width: 15%;
+}
+
+.summary-table--trajectories .summary-trajectory-group :is(th, td) {
+  background: #edf0f2;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.summary-table--trajectories .summary-trajectory-course td:nth-child(2) {
+  padding-left: 1.4rem;
 }
 
 .course-list,
@@ -1540,6 +1593,43 @@ body:not(.is-first-survey-page) #surveyElement .sd-root-modern > .sd-container-m
   width: 100%;
   min-height: 1.25rem;
   border-bottom: 1px solid var(--line-strong);
+}
+
+.summary-table--categorized th,
+.summary-table--categorized td {
+  overflow-wrap: anywhere;
+}
+
+.summary-table--categorized th:first-child,
+.summary-table--categorized td:first-child {
+  width: 22%;
+}
+
+.summary-table--categorized th:nth-child(2),
+.summary-table--categorized td:nth-child(2) {
+  width: 18%;
+}
+
+.summary-table--categorized th:nth-child(3),
+.summary-table--categorized td:nth-child(3) {
+  width: auto;
+}
+
+.summary-table--categorized th:last-child,
+.summary-table--categorized td:last-child {
+  width: 18%;
+}
+
+.summary-trajectory-credits {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.summary-signature {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
 }
 
 @media print {

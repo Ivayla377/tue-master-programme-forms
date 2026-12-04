@@ -23,6 +23,7 @@ export const ES_QUESTION_NAMES = Object.freeze({
   stream: "stream",
   graduationCourses: "graduation_courses",
   internshipCourse: "internship_course_display",
+  homologation: "homologation_courses",
   academicYear: "programme_academic_year",
   legacyStreamElectives: "legacy_stream_elective_metadata",
   seminarCourses: "seminar_course_metadata",

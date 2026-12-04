@@ -98,7 +98,7 @@ export function evaluateExternalCourses(data, lookup, claimed, excluded = []) {
   if (declarations.length) {
     validations.push({
       label: "External course academic review", status: "warning",
-      detail: "The Examination Committee reviews the level and potential overlap of declared external courses.",
+      detail: "Examination Committee review required.",
     });
   }
   return { active, options, required, answerError, panelError, rowErrors, declarations, validations };
@@ -121,7 +121,7 @@ export function hasExternalCourseDetails(row) {
   return SUPPORTING_FIELDS.some((field) => trimmed(row?.[field]));
 }
 
-function isHttpUrl(value) {
+export function isHttpUrl(value) {
   if (!/^https?:\/\/[^/\\\s]/i.test(value) || /[\s\\]/.test(value)) return false;
   try {
     return Boolean(new URL(value).hostname);

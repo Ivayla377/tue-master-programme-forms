@@ -32,6 +32,7 @@ import {
   isIamQstTrack,
 } from "./form-config.js";
 import { buildIamValidations } from "./rules.js";
+import { allocateCreditsToTarget } from "../../shared/elective-allocation.js";
 
 export {
   CORE_ELECTIVE_CODES,
@@ -128,8 +129,9 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
   });
 
   const homologationActive = isTrue(data.homologation);
+  const hasLegacyHomologationChoice = Boolean(choiceLookup.getQuestion("self_chosen_homologation"));
   const selfChosenHomologationActive =
-    homologationActive && isTrue(data.self_chosen_homologation);
+    hasLegacyHomologationChoice && homologationActive && isTrue(data.self_chosen_homologation);
   const homologationRows = homologationActive
     ? claimManualCourseRows(
         normalizeManualCourseRows(data.homologation_courses),
@@ -207,6 +209,9 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
   const combinedElectiveCredits = roundCredits(coreElectives + specializationElectives);
   const coreAndSpecialization = fixed ? combinedElectiveCredits
     : subtotal("core_and_specialization_credits", combinedElectiveCredits);
+  const electiveAllocation = fixed
+    ? allocateCreditsToTarget(coreAndSpecialization, rules.coreSpecializationMinimum)
+    : { requiredCredits: coreAndSpecialization, excessCredits: 0 };
   const listedFreeElectives = subtotal(
     "listed_free_elective_credits",
     sumCourses(listedFreeSelection.courses),
@@ -216,10 +221,10 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     "assigned_homologation_credits",
     sumCountedRows(homologationRows),
   );
-  const selfChosenHomologation = freeSpaceSubtotal(
+  const selfChosenHomologation = hasLegacyHomologationChoice ? freeSpaceSubtotal(
     "self_chosen_homologation_credits",
     sumCountedRows(selfChosenHomologationRows),
-  );
+  ) : 0;
   const homologation = freeSpaceSubtotal(
     "homologation_credits",
     roundCredits(assignedHomologation + selfChosenHomologation),
@@ -228,8 +233,8 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     "manual_free_elective_credits",
     sumCountedRows(freeElectiveRows),
   );
-  const freeElectiveSpace = freeSpaceSubtotal(
-    "free_elective_space_credits",
+  const directFreeElectiveSpace = freeSpaceSubtotal(
+    fixed ? "direct_free_elective_space_credits" : "free_elective_space_credits",
     roundCredits(
       listedFreeElectives
       + (internshipInSpecialization ? 0 : internshipCredits)
@@ -237,7 +242,8 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
       + freeElectiveRowsCredits,
     ),
   );
-  const allocatedTotal = roundCredits(mandatory + coreAndSpecialization + freeElectiveSpace
+  const freeElectiveSpace = roundCredits(directFreeElectiveSpace + electiveAllocation.excessCredits);
+  const allocatedTotal = roundCredits(mandatory + electiveAllocation.requiredCredits + freeElectiveSpace
     + (fixed ? finalProject : 0));
   const total = fixed ? allocatedTotal : subtotal("total_programme_credits", allocatedTotal);
 
@@ -270,9 +276,9 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     hasInvalidManualRows: invalidManualRows.length > 0,
     hasDuplicates: duplicates.length > 0,
     hasAssignedHomologation: homologationRowsPresent,
-    hasSelfChosenHomologation:
-      selfChosenHomologationActive
-      && (homologationRowsPresent || selfChosenHomologation > 0),
+    ...(hasLegacyHomologationChoice ? {
+      hasSelfChosenHomologation: selfChosenHomologationActive && (homologationRowsPresent || selfChosenHomologation > 0),
+    } : {}),
     hasMastermathSpecialization: mastermathSpecialization > 0,
     hasInternship: internship.selected && internship.counted,
   };
@@ -312,12 +318,17 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
     rules,
     ...(fixed ? { surveyCreditInputs: {
       core_and_specialization_credits: coreAndSpecialization,
+      core_specialization_credits_required: electiveAllocation.requiredCredits,
+      extra_core_specialization_credits: electiveAllocation.excessCredits,
       assigned_homologation_credits: assignedHomologation,
-      self_chosen_homologation_credits: selfChosenHomologation,
       homologation_credits: homologation,
       manual_free_elective_credits: freeElectiveRowsCredits,
+      direct_free_elective_space_credits: directFreeElectiveSpace,
       free_elective_space_credits: freeElectiveSpace,
       total_programme_credits: total,
+    } } : {}),
+    ...(fixed ? { allocationCredits: {
+      extra_core_specialization_credits: electiveAllocation.excessCredits,
     } } : {}),
     track: {
       isQst,
@@ -327,7 +338,7 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
       free_electives: freeElectiveRows,
       homologation_courses: homologationRows,
       mastermath_special_electives: mastermathRows,
-      bachelor_free_electives: selfChosenHomologationRows,
+      ...(hasLegacyHomologationChoice ? { bachelor_free_electives: selfChosenHomologationRows } : {}),
     },
     subtotals: {
       mandatory,
@@ -343,10 +354,15 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
       mastermathSpecialization,
       specializationElectives,
       coreAndSpecialization,
+      ...(fixed ? {
+        coreAndSpecializationAllocated: electiveAllocation.requiredCredits,
+        coreAndSpecializationExcess: electiveAllocation.excessCredits,
+        directFreeElectiveSpace,
+      } : {}),
       listedFreeElectives,
       internship: internshipCredits,
       assignedHomologation,
-      selfChosenHomologation,
+      ...(hasLegacyHomologationChoice ? { selfChosenHomologation } : {}),
       homologation,
       freeElectiveRows: freeElectiveRowsCredits,
       freeElectiveSpace,
@@ -370,7 +386,7 @@ export function calculateIam(data = {}, choiceLookup = createIamChoiceLookup()) 
       invalidListedFreeCourses: listedFreeSelection.invalidCourses,
       internship,
       homologationRows,
-      selfChosenHomologationRows,
+      ...(hasLegacyHomologationChoice ? { selfChosenHomologationRows } : {}),
       freeElectiveRows,
       duplicates,
     },

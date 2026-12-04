@@ -1,12 +1,13 @@
-// Mounts SurveyJS forms and coordinates calculation, validation, reporting, and printing.
+// Mounts SurveyJS forms and coordinates calculation, validation, and reporting.
 import { Model } from "survey-core";
 import { DefaultLight } from "survey-core/themes";
-import "survey-core/survey-core.min.css";
+import "survey-core/survey-core.fontless.min.css";
 import "survey-js-ui";
 
 import "../styles.scss";
 import { enableUnicodePropertyPatterns, syncCourseCreditDisplays } from "./survey-rules.js";
 import { configureExternalCourseSurvey } from "./external-course-survey.js";
+import { renderReportHtml } from "./reporting/render-html.js";
 
 const SUMMARY_QUESTION_NAME = "program_summary_html";
 const REPORTING_PAGE_NAME = "reporting";
@@ -28,7 +29,7 @@ const defaultLabels = {
   heading: "Program of Examinations",
   year: "",
   ariaLabel: "Program form",
-  reportingPageTitle: "Review and print",
+  reportingPageTitle: "Review and download",
 };
 
 export function mountProgramForm(config) {
@@ -36,6 +37,18 @@ export function mountProgramForm(config) {
   const surveyJson = prepareSurveyDefinition(config.surveySource, labels);
   const choiceLookup = config.createChoiceLookup(surveyJson);
   const survey = new Model(surveyJson);
+  const summaryQuestion = survey.getQuestionByName(SUMMARY_QUESTION_NAME);
+  // The rendered report already escapes answers. Keep SurveyJS from substituting them again.
+  summaryQuestion.ignoreHtmlProgressing = true;
+  survey.onUpdateQuestionCssClasses.add((_, { question, cssClasses }) => {
+    const hideCounter = (question.getType() === "text" && question.name !== "id")
+      || question.name === "external_course_links";
+    if (hideCounter) {
+      cssClasses.remainingCharacterCounter = "hide-character-counter";
+      cssClasses.constrolWithCharacterCounter = "";
+      cssClasses.characterCounterBig = "";
+    }
+  });
   enableUnicodePropertyPatterns(survey);
   config.configureSurvey?.(survey, choiceLookup);
   const syncExternalCourses = configureExternalCourseSurvey(survey, (message) => window.confirm(message));
@@ -52,6 +65,7 @@ export function mountProgramForm(config) {
   survey.widthMode = "responsive";
 
   let isSyncing = false;
+  let isDownloading = false;
 
   const syncSurveyState = () => {
     if (isSyncing) return;
@@ -75,7 +89,7 @@ export function mountProgramForm(config) {
         report.isComplete = false;
       }
       syncCourseCreditDisplays(survey, report, choiceLookup);
-      const summaryHtml = config.renderSummary(report, survey.data, choiceLookup, labels);
+      const reportContent = config.buildReportContent(report, survey.data, choiceLookup, labels);
 
       for (const [questionName, renderHtml] of Object.entries(
         config.htmlQuestionRenderers ?? {},
@@ -91,10 +105,7 @@ export function mountProgramForm(config) {
         ectsPanel.innerHTML = config.renderEctsPanel(report, labels);
       }
 
-      const summaryQuestion = survey.getQuestionByName(SUMMARY_QUESTION_NAME);
-      if (summaryQuestion) {
-        summaryQuestion.html = summaryHtml;
-      }
+      summaryQuestion.html = renderReportHtml(reportContent);
 
       document.body.classList.toggle(
         "is-summary-page",
@@ -105,7 +116,8 @@ export function mountProgramForm(config) {
         survey.showTitle = isFirstPage;
       }
       document.body.classList.toggle("is-first-survey-page", isFirstPage);
-      syncPrintNavigationButton(survey, syncSurveyState);
+      syncReportNavigationButton(survey);
+      return reportContent;
     } finally {
       isSyncing = false;
     }
@@ -128,14 +140,35 @@ export function mountProgramForm(config) {
     syncSurveyState();
   });
 
-  document.addEventListener("click", (event) => {
-    const printButton = event.target.closest("[data-print-report]");
-    if (!printButton) return;
+  // SurveyJS stops clicks inside its navigation before they bubble to the document.
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-download-report]");
+    if (!button) return;
 
     event.preventDefault();
-    syncSurveyState();
-    window.print();
-  });
+    event.stopPropagation();
+    if (isDownloading) return;
+    isDownloading = true;
+    button.disabled = true;
+    try {
+      const content = syncSurveyState();
+      const { downloadReportPdf } = await import("./reporting/download-pdf.js");
+      await downloadReportPdf(content, {
+        logoUrl: config.logoUrl,
+        filename: `${config.slug}-program-of-examinations-${content.academicYear}.pdf`,
+      });
+    } catch (error) {
+      console.error("PDF generation failed.", error);
+      const status = document.querySelector("[data-report-download-status]");
+      if (status) {
+        status.textContent = "The PDF could not be generated. Please try downloading it again.";
+        status.hidden = false;
+      }
+    } finally {
+      isDownloading = false;
+      button.disabled = false;
+    }
+  }, { capture: true });
 
   window.addEventListener("beforeprint", syncSurveyState);
 
@@ -146,10 +179,10 @@ export function mountProgramForm(config) {
   return survey;
 }
 
-function syncPrintNavigationButton(survey, refreshSummary) {
+function syncReportNavigationButton(survey) {
   queueMicrotask(() => {
     const surveyElement = document.getElementById("surveyElement");
-    const existingButton = surveyElement?.querySelector("[data-print-navigation]");
+    const existingButton = surveyElement?.querySelector("[data-report-navigation]");
     const previousButton = surveyElement?.querySelector(".sd-navigation__prev-btn");
     const isReportingPage = survey.currentPage?.name === REPORTING_PAGE_NAME;
 
@@ -158,19 +191,13 @@ function syncPrintNavigationButton(survey, refreshSummary) {
       return;
     }
 
-    const printButton = existingButton ?? document.createElement("button");
-    printButton.type = "button";
-    printButton.className = "sd-btn sd-btn--action print-button summary-navigation-print-button";
-    printButton.dataset.printReport = "";
-    printButton.dataset.printNavigation = "";
-    printButton.textContent = "Print / Save as PDF";
-    printButton.onclick = (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      refreshSummary();
-      window.print();
-    };
-    previousButton.insertAdjacentElement("afterend", printButton);
+    const button = existingButton ?? document.createElement("button");
+    button.type = "button";
+    button.className = "sd-btn sd-btn--action print-button summary-navigation-print-button";
+    button.dataset.reportNavigation = "";
+    button.dataset.downloadReport = "";
+    button.textContent = "Download PDF";
+    previousButton.insertAdjacentElement("afterend", button);
   });
 }
 
@@ -188,7 +215,7 @@ function prepareSurveyDefinition(source, labels) {
     surveyDefinition.pages.push(reportingPage);
   }
 
-  reportingPage.title = labels.reportingPageTitle;
+  reportingPage.title = labels.reportingPageTitle === "Review and print" ? "Review and download" : labels.reportingPageTitle;
   reportingPage.elements = [
     {
       type: "html",

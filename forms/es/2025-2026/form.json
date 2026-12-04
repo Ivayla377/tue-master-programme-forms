@@ -1,4 +1,6 @@
 {
+  "maxTextLength": 3000,
+  "maxCommentLength": 150,
   "title": "Form 1: ES Program of Examinations",
   "description": "This form is used to create a report that shows your current study program. Its purpose is to be shared with the examination committee, so that they can check whether it satisfies the requirements of Embedded Systems programs and approve it or inform you of how it does not satisfy the requirements. This form has built-in validation that should help you create a valid study program. Please complete this form at the end of Q3.",
   "completedHtml": "",
@@ -19,6 +21,7 @@
           "items": [
             {
               "name": "name",
+              "maxLength": 150,
               "title": "Name",
               "isRequired": true,
               "placeholder": "Surname, Given name(s)"
@@ -121,6 +124,7 @@
             {
               "type": "text",
               "name": "mentor_name",
+              "maxLength": 150,
               "visibleIf": "{matched_to_graduation_cluster} = false",
               "title": "Who is your mentor?",
               "description": "The name of the person who advised you in the composition of your study program.",
@@ -130,6 +134,7 @@
             {
               "type": "text",
               "name": "graduation_cluster_representative_name",
+              "maxLength": 150,
               "visibleIf": "{matched_to_graduation_cluster} = true",
               "title": "Who is the representative of your intended graduation cluster?",
               "description": "The name of the graduation cluster representative who advised you in the composition of your study program.",
@@ -695,6 +700,7 @@
               "columns": [
                 {
                   "name": "code",
+                  "maxLength": 40,
                   "title": "Course code",
                   "isRequired": true,
                   "width": "8em",
@@ -703,6 +709,7 @@
                 },
                 {
                   "name": "title",
+                  "maxLength": 250,
                   "title": "Course title",
                   "isRequired": true,
                   "cellType": "text",
@@ -761,6 +768,7 @@
               "columns": [
                 {
                   "name": "code",
+                  "maxLength": 40,
                   "title": "Course code",
                   "isRequired": true,
                   "width": "8em",
@@ -768,12 +776,14 @@
                 },
                 {
                   "name": "title",
+                  "maxLength": 250,
                   "title": "Course title",
                   "isRequired": true,
                   "cellType": "text"
                 },
                 {
                   "name": "credits",
+                  "maxLength": 16,
                   "title": "ECTS",
                   "isRequired": true,
                   "width": "6em",
@@ -837,6 +847,7 @@
             {
               "type": "text",
               "name": "internship_supervisor",
+              "maxLength": 150,
               "visibleIf": "{internship} = true",
               "title": "Internship supervisor (if known)",
               "isRequired": true,
@@ -865,6 +876,7 @@
             {
               "type": "text",
               "name": "external_course_institutions",
+              "maxLength": 500,
               "visibleIf": "{external_courses} = true or {stream_electives_systems_on_chip} contains '2imnt1'",
               "title": "External institution(s)",
               "isRequired": true,
@@ -874,6 +886,7 @@
             {
               "type": "comment",
               "name": "external_course_links",
+              "maxLength": 4096,
               "visibleIf": "{external_courses} = true or {stream_electives_systems_on_chip} contains '2imnt1'",
               "title": "Course-description link(s)",
               "description": "Provide a course-catalogue or official description link for every external course.",

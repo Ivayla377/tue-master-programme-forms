@@ -69,13 +69,25 @@ export function configureExternalCourseSurvey(survey, confirmCourseChange) {
 
   return (nextState) => {
     const becameActive = nextState.active && !state?.active;
+    const previousRequired = state?.required ?? [];
     state = nextState;
     survey.setVariable("required_external_course_count", state.required.length);
     const rows = question.panels.map((panel) => panel.getValue() ?? {});
     const addedRequiredPanels = new Set();
     let updated = false;
 
-    if (becameActive && !rows.length) {
+    // Drop obsolete automatic prefills without discarding student-written answers.
+    for (let index = rows.length - 1; index >= 0; index--) {
+      const row = rows[index];
+      const prefilled = previousRequired.find(({ ref }) => ref === row[COURSE_REFERENCE]);
+      if (prefilled && !state.options.has(prefilled.ref)
+        && row.institution === prefilled.institution
+        && !hasExternalCourseDetails({ ...row, institution: undefined })) {
+        rows.splice(index, 1);
+        updated = true;
+      }
+    }
+    if (state.active && (becameActive || updated) && !rows.length) {
       rows.push({});
       updated = true;
     }

@@ -1,4 +1,6 @@
 {
+  "maxTextLength": 3000,
+  "maxCommentLength": 150,
   "title": "Form 1: IAM Program of Examinations",
   "description": "This form is used to create a report that shows your current study program. Its purpose is to be shared with the Examination Committee, so that they can check whether it satisfies the requirements of Industrial and Applied Mathematics and approve it or inform you of how it does not satisfy the requirements. This form has built-in validation that should help you create a valid study program.",
   "completedHtml": "",
@@ -19,6 +21,7 @@
           "items": [
             {
               "name": "name",
+              "maxLength": 150,
               "title": "Name",
               "isRequired": true,
               "placeholder": "Surname, Given name(s)"
@@ -59,6 +62,7 @@
         {
           "type": "text",
           "name": "mentor",
+          "maxLength": 150,
           "title": "Mentor",
           "isRequired": true,
           "placeholder": "Mentor name"
@@ -273,6 +277,7 @@
           "columns": [
             {
               "name": "code",
+              "maxLength": 40,
               "title": "Course code",
               "isRequired": true,
               "width": "8em",
@@ -280,6 +285,7 @@
             },
             {
               "name": "title",
+              "maxLength": 250,
               "title": "Course title",
               "isRequired": true,
               "cellType": "text"
@@ -354,6 +360,7 @@
               "columns": [
                 {
                   "name": "code",
+                  "maxLength": 40,
                   "title": "Course code",
                   "isRequired": true,
                   "width": "8em",
@@ -361,6 +368,7 @@
                 },
                 {
                   "name": "title",
+                  "maxLength": 250,
                   "title": "Course title",
                   "isRequired": true,
                   "cellType": "text"
@@ -417,6 +425,7 @@
               "columns": [
                 {
                   "name": "code",
+                  "maxLength": 40,
                   "title": "Course code",
                   "isRequired": true,
                   "width": "8em",
@@ -424,6 +433,7 @@
                 },
                 {
                   "name": "title",
+                  "maxLength": 250,
                   "title": "Course title",
                   "isRequired": true,
                   "cellType": "text"
@@ -507,6 +517,7 @@
             {
               "type": "text",
               "name": "internship_supervisor",
+              "maxLength": 150,
               "visibleIf": "{internship} = true",
               "title": "Internship supervisor (if known)",
               "isRequired": true,
@@ -535,6 +546,7 @@
             {
               "type": "text",
               "name": "external_course_institutions",
+              "maxLength": 500,
               "visibleIf": "{external_courses} = true",
               "title": "External institution(s)",
               "isRequired": true,
@@ -544,6 +556,7 @@
             {
               "type": "comment",
               "name": "external_course_links",
+              "maxLength": 4096,
               "visibleIf": "{external_courses} = true",
               "title": "Course-description link(s)",
               "description": "Provide a course-catalogue or official description link for every external course.",

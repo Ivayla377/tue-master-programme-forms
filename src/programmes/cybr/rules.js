@@ -26,7 +26,8 @@ export function buildCybrValidations(values) {
     },
     {
       label: "Free-elective space",
-      status: values.flags.freeElectiveSpaceMinimumMet ? "success" : "error",
+      status: !values.flags.freeElectiveSpaceMinimumMet ? "error"
+        : values.freeElectiveSpace > rules.freeElectiveSpaceMinimum ? "warning" : "success",
       detail: creditProgress(values.freeElectiveSpace, rules.freeElectiveSpaceMinimum),
     },
   ] : [
@@ -144,7 +145,7 @@ export function buildCybrValidations(values) {
 
   validations.push(...duplicateCourseValidations(values.duplicates));
 
-  if (values.internship.selected && values.internship.counted) {
+  if (!separateMcsAllocation && values.internship.selected && values.internship.counted) {
     validations.push({
       label: "Internship",
       status: "warning",

@@ -14,13 +14,15 @@ import {
 } from "./form-config.js";
 import {
   renderEctsPanel,
-  renderSummary,
   renderTrajectoryClassification,
+  renderSpecializationAllocationNotice,
 } from "./summary.js";
+import { buildDsaiReport } from "./report-content.js";
 
 const labels = programmeFormLabels(DSAI_SURVEY_SOURCE);
 
 export const dsaiFormConfig = {
+  slug: "dsai",
   surveySource: DSAI_SURVEY_SOURCE,
   logoUrl,
   logoType: "image/jpeg",
@@ -34,7 +36,8 @@ export const dsaiFormConfig = {
   } : {}),
   htmlQuestionRenderers: {
     trajectory_classification_html: renderTrajectoryClassification,
+    ...(labels.year === "2026-2027" ? { specialization_allocation_notice: renderSpecializationAllocationNotice } : {}),
   },
   renderEctsPanel,
-  renderSummary,
+  buildReportContent: buildDsaiReport,
 };

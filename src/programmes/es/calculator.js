@@ -6,6 +6,7 @@ import {
 } from "../../shared/course-catalog.js";
 import {
   claimCourse,
+  claimListedCourses,
   claimManualCourseRows,
   createCourseClaims,
   finalizeCourseClaims,
@@ -14,13 +15,14 @@ import {
   sumCountedRows,
   sumCourses,
 } from "../../shared/course-selection.js";
-import { allocateCoursesToTarget } from "../../shared/elective-allocation.js";
+import { allocateCoursesToTarget, allocateCreditsToTarget } from "../../shared/elective-allocation.js";
 import { evaluateExternalCourses } from "../../shared/external-courses.js";
 import { readNumericValue } from "../../shared/survey-rules.js";
 import { validationState } from "../../shared/validation-utils.js";
 import {
   COMMON_MANDATORY_CODES,
   DEFAULT_ES_CONFIG,
+  ES_QUESTION_NAMES,
   ES_COURSES,
   ES_COURSE_CATALOG,
   ES_STREAMS,
@@ -143,12 +145,11 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
       });
     }
   }
-  const streamElectiveAllocation = allocateCoursesToTarget(
-    streamElectiveCourses,
-    rules.streamElectiveTarget,
-  );
-  const requiredStreamElectiveCourses = streamElectiveAllocation.required;
-  const excessStreamElectiveCourses = streamElectiveAllocation.excess;
+  const streamElectiveAllocation = academicYear === "2026-2027"
+    ? allocateCreditsToTarget(sumCountedCourses(streamElectiveCourses), rules.streamElectiveTarget)
+    : allocateCoursesToTarget(streamElectiveCourses, rules.streamElectiveTarget);
+  const requiredStreamElectiveCourses = streamElectiveAllocation.required ?? streamElectiveCourses;
+  const excessStreamElectiveCourses = streamElectiveAllocation.excess ?? [];
 
   const staleStreamElectiveCourses = (route.usesStreams ? config.streams : [])
     .filter(({ value }) => value !== streamDefinition?.value)
@@ -162,8 +163,22 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
       })));
 
   const homologationActive = booleanValue(data.homologation) === true;
-  const homologationRows = homologationActive
-    ? claimManualCourseRows(normalizeManualCourseRows(data.homologation_courses), "Homologation", claimed, duplicates)
+  const homologationQuestion = ES_QUESTION_NAMES.homologation;
+  const usesHomologationList = choiceLookup.getQuestion?.(homologationQuestion)?.type === "tagbox";
+  const hasLegacyHomologationChoice = Boolean(choiceLookup.getQuestion?.("self_chosen_homologation"));
+  const homologationValues = homologationActive ? data[homologationQuestion] : [];
+  const listedHomologation = usesHomologationList ? claimListedCourses({
+    // Read codes from older row-shaped data, but always use the current catalogue credits.
+    values: [homologationValues].flat().map((value) => typeof value === "object" ? value?.code : value),
+    questionName: homologationQuestion,
+    component: "Homologation",
+    choiceLookup,
+    claimed,
+    duplicates,
+    invalidReason: "Not on the homologation course list.",
+  }) : null;
+  const homologationRows = !usesHomologationList
+    ? claimManualCourseRows(normalizeManualCourseRows(homologationValues), "Homologation", claimed, duplicates)
     : [];
   const freeElectiveRows = claimManualCourseRows(
     normalizeManualCourseRows(data.free_electives), "Free electives", claimed, duplicates,
@@ -172,11 +187,11 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   // Multi-route forms use active course metadata, never saved calculated totals.
   // Older forms retain their existing calculated-value handling unless codes are excluded.
   const hasExcludedCourses = duplicates.length > 0 || invalidStreamElectiveCourses.length > 0;
-  const subtotal = (name, fallback) => config.routes.length > 1 || hasExcludedCourses
+  const subtotal = (name, fallback) => config.routes.length > 1 || usesHomologationList || hasExcludedCourses
     ? fallback : readNumericValue(data, name, fallback);
-  const selfChosenActive = homologationActive
+  const selfChosenActive = hasLegacyHomologationChoice && homologationActive
     && booleanValue(data.self_chosen_homologation) === true;
-  const validHomologationCount = homologationRows.filter(
+  const validHomologationCount = listedHomologation?.courses.length ?? homologationRows.filter(
     ({ validCredits, counted }) => validCredits && counted,
   ).length;
   const selfChosenCount = selfChosenActive ? validHomologationCount : 0;
@@ -207,7 +222,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
   );
   const homologationCredits = subtotal(
     "credits_homologation",
-    sumCountedRows(homologationRows),
+    listedHomologation ? sumCountedCourses(listedHomologation.courses) : sumCountedRows(homologationRows),
   );
   const internshipCredits = subtotal(
     "credits_internship",
@@ -261,6 +276,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     ...streamMandatoryCourses,
     ...streamElectiveCourses,
     ...freeElectiveRows.filter(({ validCredits }) => validCredits),
+    ...(listedHomologation?.courses ?? []),
     ...homologationRows.filter(({ validCredits }) => validCredits),
     graduation.preparationProject,
     graduation.graduationProject,
@@ -272,8 +288,8 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     .filter(({ validCredits }) => !validCredits);
 
   const homologationAnswered = hasBooleanAnswer(data.homologation);
-  const selfChosenAnswered = !homologationActive
-    || hasBooleanAnswer(data.self_chosen_homologation);
+  const selfChosenAnswered = !homologationActive || (hasLegacyHomologationChoice
+    && hasBooleanAnswer(data.self_chosen_homologation));
   const internshipAnswered = hasBooleanAnswer(data.internship);
   const externalAnswered = hasBooleanAnswer(data.external_courses);
   const externalSelected = booleanValue(data.external_courses) === true;
@@ -298,7 +314,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     && hasText(data.external_course_motivation)
     && hasText(data.external_course_overlap)
   );
-  const homologationMotivationPresent = hasText(data.homologation_motivation);
+  const homologationMotivationPresent = hasLegacyHomologationChoice && hasText(data.homologation_motivation);
 
   const flags = {
     commonMandatoryComplete: commonMandatory === rules.commonMandatoryCredits,
@@ -314,17 +330,18 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
       && (academicYear !== "2026-2027" || graduationProjectCredits === rules.graduationProjectCredits),
     graduationPhaseComplete: graduationPhase === rules.graduationPhaseCredits,
     homologationWithinLimit: homologationCredits <= rules.homologationMaximum,
-    selfChosenHomologationWithinLimit:
-      rules.selfChosenHomologationMaximumCount === undefined
-      || selfChosenCount <= rules.selfChosenHomologationMaximumCount,
-    homologationMotivationPresent:
-      !selfChosenActive || (selfChosenCount > 0 && homologationMotivationPresent),
+    ...(hasLegacyHomologationChoice ? {
+      selfChosenAnswered,
+      selfChosenHomologationWithinLimit:
+        rules.selfChosenHomologationMaximumCount === undefined
+        || selfChosenCount <= rules.selfChosenHomologationMaximumCount,
+      homologationMotivationPresent: !selfChosenActive || (selfChosenCount > 0 && homologationMotivationPresent),
+    } : {}),
     internshipValid: !internship.selected || internship.valid,
     externalInformationComplete,
     externalCoursePresent,
     externalDeclarationConsistent,
     homologationAnswered,
-    selfChosenAnswered,
     internshipAnswered,
     externalAnswered,
     externalReviewRequired: externalEvidenceRequired,
@@ -365,6 +382,9 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     selfChosenActive,
     homologationActive,
     validHomologationCount,
+    usesHomologationList,
+    hasLegacyHomologationChoice,
+    invalidHomologationCourses: listedHomologation?.invalidCourses ?? [],
     homologationAnswered,
     selfChosenAnswered,
     homologationMotivationPresent,
@@ -401,7 +421,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
     },
     manualCourseTables: {
       free_electives: freeElectiveRows,
-      homologation_courses: homologationRows,
+      ...(!usesHomologationList ? { [homologationQuestion]: homologationRows } : {}),
     },
     subtotals: {
       commonMandatory,
@@ -412,7 +432,7 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
       freeElectiveRows: freeElectiveRowCredits,
       homologation: homologationCredits,
       assignedHomologation: homologationCredits,
-      selfChosenHomologation: 0,
+      ...(hasLegacyHomologationChoice ? { selfChosenHomologation: 0 } : {}),
       internship: internshipCredits,
       freeElectiveSpace,
       preparationProject: preparationProjectCredits,
@@ -432,8 +452,13 @@ export function calculateEs(data = {}, choiceLookup = createEsChoiceLookup()) {
       staleStreamElectiveCourses,
       freeElectiveRows,
       assignedHomologationRows: homologationRows,
-      selfChosenHomologationRows: [],
+      ...(hasLegacyHomologationChoice ? { selfChosenHomologationRows: [] } : {}),
       homologationRows,
+      ...(listedHomologation ? { homologationCourses: [
+        ...listedHomologation.courses,
+        ...listedHomologation.duplicateCourses,
+        ...listedHomologation.invalidCourses,
+      ] } : {}),
       internship,
       preparationProject: graduation.preparationProject,
       graduationProject: graduation.graduationProject,

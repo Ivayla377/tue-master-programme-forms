@@ -28,7 +28,7 @@ export function buildCseValidations(values) {
           : `${values.foundationalCourses.length}/${rules.foundationalCourseCount} distinct foundational courses selected.`,
     },
     {
-      label: "Extra courses",
+      label: current ? "Chosen focus area" : "Extra courses",
       status:
         values.extraCourses.length === rules.extraCourseCount
         && values.extraFocus !== ""
@@ -38,7 +38,9 @@ export function buildCseValidations(values) {
       detail:
         values.extraOutsideFocus.length > 0
           ? `${values.extraOutsideFocus.map((course) => course.label).join(", ")} is outside the selected focus area.`
-          : `${values.extraCourses.length}/${rules.extraCourseCount} selected from ${focusLabel(values.extraFocus, values.focusAreas)}.`,
+          : current
+            ? `${values.extraFocus ? focusLabel(values.extraFocus, values.focusAreas) : "Choose a focus area"}. Selected ${values.extraCourses.length}/${rules.extraCourseCount} courses.`
+            : `${values.extraCourses.length}/${rules.extraCourseCount} selected from ${focusLabel(values.extraFocus, values.focusAreas)}.`,
     },
     creditRequirement(current,
       "Specialization electives",
@@ -60,6 +62,8 @@ export function buildCseValidations(values) {
       values.freeSpaceTotal,
       rules.freeElectiveSpaceTarget,
       `Additional specialization courses, free electives and homologation courses together total ${formatCredits(rules.freeElectiveSpaceTarget, "credits")}.`,
+      creditProgress(values.freeSpaceTotal, rules.freeElectiveSpaceTarget),
+      true,
     ),
     {
       label: "Seminar",
@@ -138,13 +142,13 @@ export function buildCseValidations(values) {
   }
 
   if (
-    isTrue(values.data.self_chosen_homologation)
+    values.hasLegacyHomologationChoice
+    && isTrue(values.data.self_chosen_homologation)
     && !hasText(values.data.homologation_motivation)
   ) {
     validations.push({
       label: "Homologation motivation",
       status: "error",
-      ...(current ? { showInSidebar: false } : {}),
       detail:
         "Add a motivation for self-chosen homologation courses.",
     });
@@ -162,11 +166,11 @@ export function buildCseValidations(values) {
   return validations;
 }
 
-function creditRequirement(current, label, credits, target, legacyDetail, detail) {
+function creditRequirement(current, label, credits, target, legacyDetail, detail, warnWhenOver = false) {
   if (!current) return exactCreditValidation(label, credits, target, legacyDetail);
   return {
     label,
-    status: credits === target ? "success" : "error",
+    status: credits === target ? "success" : warnWhenOver && credits > target ? "warning" : "error",
     detail: detail ?? creditProgress(credits, target),
   };
 }

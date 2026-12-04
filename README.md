@@ -1,6 +1,6 @@
 # TU/e Program of Examinations Forms
 
-Fillable TU/e master's-program forms with live ECTS calculations, program-rule checks and a printable (PDF) summary for the examination committee.
+Fillable TU/e master's-program forms with live ECTS calculations, program-rule checks and a PDF report for the Examination Committee.
 
 ## Use a form
 
@@ -23,10 +23,10 @@ No installation is needed to fill in a form. Download the program form, then ope
 The forms work offline after download.
 
 1. Complete the form section by section. The ECTS panel checks credits and program requirements as you work.
-2. Continue to the final **Review and print** page.
+2. Continue to the final review page.
 3. Review the selected courses, ECTS subtotals and validation results.
-4. Select **Print / Save as PDF**. In the browser print dialog, choose **Save as PDF** and turn off **Headers and footers** before saving.
-5. Choose where to save the PDF. This is the summary document to upload or share with the university when requested.
+4. Select **Download PDF** to save the report directly from the form.
+5. Use the saved PDF when the university asks for the report.
 
 ## Developer guide
 
@@ -58,9 +58,9 @@ When updating a program:
 
 1. Edit the intended year's `form.json`, preferably through SurveyJS Creator, while preserving stable question names and course-code values.
 2. Keep course labels in the form `CODE Title (N ECTS)` so the shared code can read their credits.
-3. Use `src/programmes/<programme>/` only for academic logic or report rendering that SurveyJS expressions cannot express clearly.
+3. Use `src/programmes/<programme>/` for programme-specific academic logic and for mapping its results to report content.
 4. Put mechanics shared by several programs in `src/shared/` rather than copying them.
-5. Rebuild the affected standalone form and check its final review and printable report.
+5. Rebuild the affected standalone form and check its final review and PDF report.
 
 Run a form locally while editing with:
 

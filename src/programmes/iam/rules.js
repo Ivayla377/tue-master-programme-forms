@@ -1,7 +1,7 @@
 // Builds IAM-specific academic validation results from calculated programme data.
 import { duplicateCourseValidations, roundCredits } from "../../shared/course-selection.js";
 import { formatCredits } from "../../shared/credit-utils.js";
-import { creditProgress, homologationLimitMessage, minimumCreditValidation } from "../../shared/validation-utils.js";
+import { creditProgress, electiveCreditProgress, homologationLimitMessage, minimumCreditValidation } from "../../shared/validation-utils.js";
 export { resolveIamRules } from "./form-config.js";
 
 export function buildIamValidations(values) {
@@ -37,7 +37,8 @@ export function buildIamValidations(values) {
           ? "success"
           : "error",
       detail:
-        fixed ? creditProgress(values.coreAndSpecialization, rules.coreSpecializationMinimum, "at least")
+        fixed ? electiveCreditProgress(values.coreAndSpecialization, rules.coreSpecializationMinimum,
+          Math.max(0, roundCredits(values.coreAndSpecialization - rules.coreSpecializationMinimum)), "at least")
           : `${formatCredits(values.coreAndSpecialization)} / at least ${formatCredits(rules.coreSpecializationMinimum)}.`,
     },
     ...(values.rules.freeElectiveSpaceMaximum !== undefined ? [freeElectiveValidation(values)] : []),
@@ -143,7 +144,7 @@ export function buildIamValidations(values) {
     });
   }
 
-  if (values.internship.selected && values.internship.counted) {
+  if (!fixed && values.internship.selected && values.internship.counted) {
     validations.push({
       label: "Internship",
       status: "warning",
@@ -181,8 +182,9 @@ function freeElectiveValidation({ freeElectiveSpace, coreAndSpecialization, rule
   if (fixed) {
     return {
       label,
-      status: freeElectiveSpace < required ? "error" : freeElectiveSpace > required ? "warning" : "success",
-      detail: creditProgress(freeElectiveSpace, required),
+      status: freeElectiveSpace < rules.freeElectiveSpaceMaximum ? "error"
+        : freeElectiveSpace > rules.freeElectiveSpaceMaximum ? "warning" : "success",
+      detail: creditProgress(freeElectiveSpace, rules.freeElectiveSpaceMaximum),
     };
   }
   if (freeElectiveSpace > required) {

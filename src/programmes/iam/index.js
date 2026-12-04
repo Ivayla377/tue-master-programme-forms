@@ -3,9 +3,10 @@ import logoUrl from "../../../tue_logo.jpg";
 import { programmeFormLabels } from "../../shared/form-metadata.js";
 import { calculateIam, createIamChoiceLookup } from "./calculator.js";
 import { IAM_SURVEY_SOURCE } from "./form-config.js";
-import { renderIamEctsPanel, renderIamSummary } from "./summary.js";
+import { renderIamEctsPanel, buildIamReport } from "./summary.js";
 
 export const iamFormConfig = {
+  slug: "iam",
   surveySource: IAM_SURVEY_SOURCE,
   logoUrl,
   logoType: "image/jpeg",
@@ -13,5 +14,5 @@ export const iamFormConfig = {
   createChoiceLookup: createIamChoiceLookup,
   calculateReport: calculateIam,
   renderEctsPanel: renderIamEctsPanel,
-  renderSummary: renderIamSummary,
+  buildReportContent: buildIamReport,
 };

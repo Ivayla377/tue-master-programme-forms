@@ -257,7 +257,7 @@ export function buildDsaiValidations(values) {
     });
   }
 
-  if (values.internshipCredits > 0 && values.freeRowsCredits > 0) {
+  if (!current && values.internshipCredits > 0 && values.freeRowsCredits > 0) {
     validations.push({
       label: "Internship and free elective rows",
       status: "warning",

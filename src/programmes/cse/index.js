@@ -3,9 +3,10 @@ import logoUrl from "../../../tue_logo.jpg";
 import { programmeFormLabels } from "../../shared/form-metadata.js";
 import { calculateCse, createCseChoiceLookup } from "./calculator.js";
 import { CSE_SURVEY_SOURCE } from "./form-config.js";
-import { renderCseEctsPanel, renderCseSummary } from "./summary.js";
+import { renderCseEctsPanel, buildCseReport } from "./summary.js";
 
 export const cseFormConfig = {
+  slug: "cse",
   surveySource: CSE_SURVEY_SOURCE,
   logoUrl,
   logoType: "image/jpeg",
@@ -13,7 +14,7 @@ export const cseFormConfig = {
   createChoiceLookup: createCseChoiceLookup,
   calculateReport: calculateCse,
   renderEctsPanel: renderCseEctsPanel,
-  renderSummary: renderCseSummary,
+  buildReportContent: buildCseReport,
   // validateQuestion(_survey, options) {
   //   if (options.name !== "enrollment") return;
 

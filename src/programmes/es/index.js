@@ -8,9 +8,10 @@ import {
 import {
   ES_SURVEY_SOURCE,
 } from "./form-config.js";
-import { renderEsEctsPanel, renderEsSummary } from "./summary.js";
+import { renderEsEctsPanel, buildEsReport } from "./summary.js";
 
 export const esFormConfig = {
+  slug: "es",
   surveySource: ES_SURVEY_SOURCE,
   logoUrl,
   logoType: "image/jpeg",
@@ -18,5 +19,5 @@ export const esFormConfig = {
   createChoiceLookup: createEsChoiceLookup,
   calculateReport: calculateEs,
   renderEctsPanel: renderEsEctsPanel,
-  renderSummary: renderEsSummary,
+  buildReportContent: buildEsReport,
 };

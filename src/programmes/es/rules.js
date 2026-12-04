@@ -117,10 +117,20 @@ export function buildEsValidations(values) {
       ...(current && values.validHomologationCount === 0 ? { showInSidebar: false } : {}),
       detail: values.homologationActive
         ? values.validHomologationCount > 0
-          ? `${values.validHomologationCount} valid homologation course row(s) entered.`
-          : "Homologation is enabled; enter at least one complete assigned or self-chosen course row."
+          ? values.usesHomologationList
+            ? `${values.validHomologationCount} homologation course(s) selected.`
+            : `${values.validHomologationCount} valid homologation course row(s) entered.`
+          : values.usesHomologationList
+            ? "Select at least one homologation course or answer No to homologation."
+            : "Homologation is enabled; enter at least one complete assigned or self-chosen course row."
         : "Homologation is not enabled.",
     },
+    ...(values.invalidHomologationCourses?.length ? [{
+      label: "Listed homologation courses",
+      status: "error",
+      detail: `Select courses from the homologation list. Excluded: ${values.invalidHomologationCourses
+        .map(({ displayCode }) => displayCode).join(", ")}.`,
+    }] : []),
     {
       label: "Homologation maximum",
       status: values.flags.homologationWithinLimit ? "success" : "error",
@@ -129,7 +139,7 @@ export function buildEsValidations(values) {
         : homologationLimitMessage(rules.homologationMaximum))
         : `${formatCredits(values.homologationCredits)} / maximum ${formatCredits(rules.homologationMaximum)} of bachelor/homologation courses.`,
     },
-    {
+    ...(values.hasLegacyHomologationChoice ? [{
       label: "Self-chosen homologation choice",
       status: values.selfChosenAnswered ? "success" : "error",
       detail: values.selfChosenAnswered
@@ -147,7 +157,6 @@ export function buildEsValidations(values) {
         && (values.selfChosenCount === 0 || !values.homologationMotivationPresent)
         ? "error"
         : "success",
-      ...(current ? { showInSidebar: false } : {}),
       detail: values.selfChosenActive
         ? values.selfChosenCount === 0
           ? "Enter at least one complete self-chosen bachelor course row."
@@ -155,7 +164,7 @@ export function buildEsValidations(values) {
           ? "A motivation was provided."
           : "Provide a motivation for the self-chosen bachelor courses."
         : "No self-chosen homologation courses are active.",
-    },
+    }] : []),
     {
       label: "Internship selection",
       status: values.internshipAnswered && (!current || values.flags.internshipValid) ? "success" : "error",
@@ -245,14 +254,6 @@ export function buildEsValidations(values) {
       label: "Seminar scheduling",
       status: "warning",
       detail: `${seminars.map((item) => item.displayCode).join(", ")} may not be taken earlier than quarter 4 of the program.`,
-    });
-  }
-
-  if (values.internship.selected) {
-    validations.push({
-      label: "Internship supervision constraint",
-      status: "warning",
-      detail: "Keep in mind that an external internship requires an internal graduation project; Or after an internal internship, graduation project may not use the same supervisor.",
     });
   }
 

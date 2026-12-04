@@ -17,7 +17,7 @@ import {
   sumCountedCourses,
   sumCountedRows,
 } from "../../shared/course-selection.js";
-import { allocateCoursesToTarget } from "../../shared/elective-allocation.js";
+import { allocateCoursesToTarget, allocateCreditsToTarget } from "../../shared/elective-allocation.js";
 import { evaluateExternalCourses, EXTERNAL_DECLARATIONS } from "../../shared/external-courses.js";
 import { programmeAcademicYear } from "../../shared/form-metadata.js";
 import { validationState } from "../../shared/validation-utils.js";
@@ -136,12 +136,11 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
     0,
     rules.specializationTarget - internshipCredits,
   );
-  const specializationAllocation = allocateCoursesToTarget(
-    selectedSpecializationCourses,
-    specializationCourseTarget,
-  );
-  const specializationCourses = specializationAllocation.required;
-  const excessSpecializationCourses = specializationAllocation.excess;
+  const specializationAllocation = current
+    ? allocateCreditsToTarget(sumCountedCourses(selectedSpecializationCourses), specializationCourseTarget)
+    : allocateCoursesToTarget(selectedSpecializationCourses, specializationCourseTarget);
+  const specializationCourses = current ? selectedSpecializationCourses : specializationAllocation.required;
+  const excessSpecializationCourses = specializationAllocation.excess ?? [];
   for (const course of excessSpecializationCourses) {
     renameClaimedComponent(
       course,
@@ -222,6 +221,7 @@ export function calculateCse(data = {}, choiceLookup = createCseChoiceLookup()) 
     rules,
     focusAreas: config.focusAreas,
     data,
+    hasLegacyHomologationChoice: Boolean(choiceLookup.getQuestion("self_chosen_homologation")),
     usesExternalDeclarations: Boolean(choiceLookup.getQuestion(EXTERNAL_DECLARATIONS)),
   });
   const externalCourses = evaluateExternalCourses(data, choiceLookup, claimed, [
