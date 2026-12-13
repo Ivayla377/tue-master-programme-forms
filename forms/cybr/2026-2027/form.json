@@ -22,9 +22,9 @@
             {
               "name": "name",
               "maxLength": 150,
-              "title": "Name",
+              "title": "Full name",
               "isRequired": true,
-              "placeholder": "Surname, Given name(s)",
+              "placeholder": "First name(s) Surname",
               "validators": [
                 {
                   "type": "regex",

@@ -36,7 +36,7 @@ export function reportDocument(labels, fallbackTitle, sections) {
 export function generalInformationSection(data, extra = [], before = []) {
   const { name, id, enrollment } = data.personal_info ?? {};
   return { heading: "General Information", blocks: [...before, { type: "details", student: true, rows: [
-    ["Name", name], ["Student ID", id], ["Month and year of enrollment", formatMonthYear(enrollment)],
+    ["Full name", name], ["Student ID", id], ["Month and year of enrollment", formatMonthYear(enrollment)],
     ...extra,
     ["Updates a previously approved program", yesNo(data.previous)],
   ] }] };
