@@ -59,7 +59,7 @@
               "validators": [
                 {
                   "type": "regex",
-                  "text": "Enter a valid enrollment month from 2010 to 2035.",
+                  "text": "Enter a month and year from 2010 to 2035, e.g. September 2026.",
                   "regex": "^(?:201[0-9]|202[0-9]|203[0-5])-(?:0[1-9]|1[0-2])$"
                 }
               ]
@@ -332,7 +332,7 @@
     {
       "name": "mcs_courses",
       "title": "IAM/CSE courses",
-      "description": "Select {rule_mcs_min_credits} credits from IAM and CSE courses. An optional internship contributes {rule_internship_credits} credits towards this requirement.",
+      "description": "Select {rule_mcs_min_credits} credits from IAM and CSE courses. An optional internship contributes {rule_internship_credits} credits towards this requirement. You can select additional courses here, and any credits exceeding the requirement will automatically count towards your free-elective space.",
       "elements": [
         {
           "type": "panel",

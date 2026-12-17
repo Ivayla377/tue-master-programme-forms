@@ -3,10 +3,14 @@ import { Model } from "survey-core";
 import { DefaultLight } from "survey-core/themes";
 import "survey-core/survey-core.fontless.min.css";
 import "survey-js-ui";
+import Datepicker from "vanillajs-datepicker/Datepicker";
+import "vanillajs-datepicker/css/datepicker.css";
 
 import "../styles.scss";
+import { configureMonthInputs } from "./browser-inputs.js";
 import { enableUnicodePropertyPatterns, syncCourseCreditDisplays } from "./survey-rules.js";
 import { configureExternalCourseSurvey } from "./external-course-survey.js";
+import { escapeHtml } from "./summary-rendering.js";
 import { renderReportHtml } from "./reporting/render-html.js";
 
 const SUMMARY_QUESTION_NAME = "program_summary_html";
@@ -37,9 +41,27 @@ export function mountProgramForm(config) {
   const surveyJson = prepareSurveyDefinition(config.surveySource, labels);
   const choiceLookup = config.createChoiceLookup(surveyJson);
   const survey = new Model(surveyJson);
+  const monthInput = document.createElement("input");
+  monthInput.type = "month";
+  if (monthInput.type !== "month") configureMonthInputs(survey, Datepicker);
+  if (labels.year === "2026-2027") {
+    survey.onTextMarkdown.add((sender, options) => {
+      if (options.element !== sender || options.name !== "description") return;
+      options.html = `${escapeHtml(options.text)}<span class="submission-note">
+        <strong>Important:</strong> After completing this form, download and carefully review the PDF report.
+        <strong>Do not manually edit or modify the PDF.</strong>
+        Follow the instructions in the Education Guide to submit the report to the Examination Committee.
+      </span>`;
+    });
+  }
   const summaryQuestion = survey.getQuestionByName(SUMMARY_QUESTION_NAME);
   // The rendered report already escapes answers. Keep SurveyJS from substituting them again.
   summaryQuestion.ignoreHtmlProgressing = true;
+  survey.onAfterRenderQuestionInput.add((_, { question, htmlElement }) => {
+    // WebKit blocks beforeinput when mask placeholders fill the native maxlength.
+    // Pattern masks already enforce their length; let their input handler run.
+    if (question.maskType === "pattern") htmlElement.removeAttribute("maxlength");
+  });
   survey.onUpdateQuestionCssClasses.add((_, { question, cssClasses }) => {
     const hideCounter = (question.getType() === "text" && question.name !== "id")
       || question.name === "external_course_links";

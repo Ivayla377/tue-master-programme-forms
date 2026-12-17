@@ -319,17 +319,18 @@ export function formatCurrentDate() {
   }).format(new Date());
 }
 
+export const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
 export function formatMonthYear(value) {
   const normalized = String(value ?? "").trim();
   const match = normalized.match(/^(\d{4})-(0[1-9]|1[0-2])(?:-\d{2})?$/);
   if (!match) return normalized;
 
   const [, year, month] = match;
-  return new Intl.DateTimeFormat("en-GB", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(Number(year), Number(month) - 1, 1)));
+  return `${MONTH_NAMES[Number(month) - 1]} ${year}`;
 }
 
 export function escapeRegExp(value) {

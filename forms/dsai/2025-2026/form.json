@@ -54,7 +54,7 @@
                                                              "validators":  [
                                                                                 {
                                                                                     "type":  "regex",
-                                                                                    "text":  "Enter a valid enrollment month from 2010 to 2035.",
+                                                                                    "text":  "Enter a month and year from 2010 to 2035, e.g. September 2026.",
                                                                                     "regex":  "^(?:201[0-9]|202[0-9]|203[0-5])-(?:0[1-9]|1[0-2])$"
                                                                                 }
                                                                             ]
