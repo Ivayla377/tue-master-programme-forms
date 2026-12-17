@@ -213,7 +213,7 @@
           "type": "panel",
           "name": "core_panel",
           "title": "Mandatory courses",
-          "description": "The mandatory courses of the DS&AI program consist of 5 core courses and a mandatory choice of one out of three core electives.",
+          "description": "The DS&AI program requires 5 core courses and one core elective.",
           "elements": [
             {
               "type": "checkbox",
@@ -269,10 +269,27 @@
                 {
                   "value": "2ams50",
                   "text": "2AMS50 Optimization for Data Science (5 ECTS)"
+                },
+                {
+                  "value": "2dd23",
+                  "text": "2DD23 Time Series & Forecasting - Q3 2026–2027 only (5 ECTS)"
+                },
+                {
+                  "value": "2ima20",
+                  "text": "2IMA20 Algorithms for Geovisualization - Q3 2026–2027 only (5 ECTS)"
+                },
+                {
+                  "value": "2ams30",
+                  "text": "2AMS30 Network Statistics for Data Science - Q1 2027–2028 only (5 ECTS)"
                 }
               ],
-              "choicesOrder": "asc",
               "description": "Choose at least one course marked ★ Project course among your core and specialization electives."
+            },
+            {
+              "type": "html",
+              "name": "core_elective_transition_note",
+              "visibleIf": "{core_elective} = '2dd23' or {core_elective} = '2ima20' or {core_elective} = '2ams30'",
+              "html": "<p class='elective-allocation-note'><strong>Note:</strong> This option is available under the transition arrangement for students who started the DS&amp;AI program in 2026–2027. Only select this course as your core elective if you have taken or plan to take it in the indicated quarter and academic year.</p>"
             }
           ]
         },
@@ -305,11 +322,15 @@
                 },
                 {
                   "value": "2dd23",
-                  "text": "2DD23 Time Series & Forecasting (5 ECTS)"
+                  "text": "2DD23 Time Series & Forecasting (5 ECTS)",
+                  "visibleIf": "{core_elective} <> '2dd23'",
+                  "enableIf": "{core_elective} <> '2dd23'"
                 },
                 {
                   "value": "2ams30",
-                  "text": "2AMS30 Network Statistics for Data Science (5 ECTS)"
+                  "text": "2AMS30 Network Statistics for Data Science (5 ECTS)",
+                  "visibleIf": "{core_elective} <> '2ams30'",
+                  "enableIf": "{core_elective} <> '2ams30'"
                 }
               ]
             },
@@ -414,7 +435,9 @@
                 },
                 {
                   "value": "2ima20",
-                  "text": "2IMA20 Algorithms for Geovisualization (5 ECTS)"
+                  "text": "2IMA20 Algorithms for Geovisualization (5 ECTS)",
+                  "visibleIf": "{core_elective} <> '2ima20'",
+                  "enableIf": "{core_elective} <> '2ima20'"
                 },
                 {
                   "value": "2ima35",
